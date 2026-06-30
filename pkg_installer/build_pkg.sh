@@ -53,7 +53,7 @@ else
 fi
 
 export MACOSX_DEPLOYMENT_TARGET=11.0
-swiftc "$REPO_ROOT/mac_utility.swift" -target "$TARGET" -framework WebKit -o "$REPO_ROOT/mac_utility"
+swiftc "$REPO_ROOT/mac_utility.swift" -target "$TARGET" -framework WebKit -o "$REPO_ROOT/mac_utility" || echo "  ⚠  swiftc compilation failed. Using precompiled mac_utility if available."
 
 # ── 2. Generate App Icon ─────────────────────────────────────
 if [ -f "$REPO_ROOT/icon.png" ]; then
