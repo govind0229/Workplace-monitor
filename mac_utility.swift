@@ -97,7 +97,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
     }
 
     func registerLaunchAgent() {
-        let label = "com.workplacemonitor.app"
+        let label = "com.oozee.app"
         let plistName = "\(label).plist"
         let fileManager = FileManager.default
         
@@ -144,7 +144,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
             
             // Perform substitution: Replace /Applications/WorkingHours.app with actual bundle path
             let bundlePath = Bundle.main.bundlePath
-            plistContent = plistContent.replacingOccurrences(of: "/Applications/WorkplaceMonitor.app", with: bundlePath)
+            plistContent = plistContent.replacingOccurrences(of: "/Applications/Oozee.app", with: bundlePath)
             
             // Write to destination
             try plistContent.write(to: destPlistURL, atomically: true, encoding: .utf8)
