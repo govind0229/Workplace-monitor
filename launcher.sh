@@ -5,7 +5,7 @@ DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 APP_DIR="$DIR/../Resources/app"
 
 # Self-Registration of LaunchAgent
-PLIST_NAME="com.user.workinghours.plist"
+PLIST_NAME="com.oozee.app.plist"
 USER_LAUNCH_AGENTS="$HOME/Library/LaunchAgents"
 SOURCE_PLIST="$APP_DIR/$PLIST_NAME"
 DEST_PLIST="$USER_LAUNCH_AGENTS/$PLIST_NAME"
@@ -20,7 +20,7 @@ if [ ! -f "$DEST_PLIST" ]; then
     
     # Copy and update the plist with the actual path
     # We use sed to replace the hardcoded path with the actual installed path
-    sed "s|/Applications/WorkingHours.app|$ACTUAL_APP_ROOT|g" "$SOURCE_PLIST" > "$DEST_PLIST"
+    sed "s|/Applications/Oozee.app|$ACTUAL_APP_ROOT|g" "$SOURCE_PLIST" > "$DEST_PLIST"
     
     # Load the agent
     launchctl load "$DEST_PLIST"
@@ -63,7 +63,7 @@ fi
 # 5. Fallback/Error
 if [ -z "$NODE_PATH" ]; then
     echo "Error: Node.js not found." >> "$APP_DIR/server.log"
-    osascript -e 'display dialog "WorkingHours requires Node.js to run.\n\nPlease install Node.js from https://nodejs.org and relaunch the app." with title "WorkingHours" buttons {"OK"} default button "OK" with icon stop' 2>/dev/null
+    osascript -e 'display dialog "Oozee requires Node.js to run.\n\nPlease install Node.js from https://nodejs.org and relaunch the app." with title "Oozee" buttons {"OK"} default button "OK" with icon stop' 2>/dev/null
     exit 1
 fi
 

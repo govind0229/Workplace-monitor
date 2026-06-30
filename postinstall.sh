@@ -1,9 +1,9 @@
 #!/bin/bash
 
 # Configuration
-IDENTIFIER="com.user.workinghours"
+IDENTIFIER="com.oozee.app"
 PLIST_NAME="$IDENTIFIER.plist"
-APP_DIR="/Applications/WorkingHours.app"
+APP_DIR="/Applications/Oozee.app"
 AGENT_DIR="$HOME/Library/LaunchAgents"
 
 echo "Running postinstall script..."
@@ -26,4 +26,4 @@ chown "$LOGGED_IN_USER" "$AGENT_DIR/$PLIST_NAME"
 # 4. Load the LaunchAgent as the user
 sudo -u "$LOGGED_IN_USER" launchctl load "$AGENT_DIR/$PLIST_NAME"
 
-echo "LaunchAgent loaded. Working Hours will start automatically."
+echo "LaunchAgent loaded. Oozee will start automatically."

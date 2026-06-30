@@ -1,8 +1,8 @@
 #!/bin/bash
 
 # Configuration
-APP_NAME="WorkingHours"
-IDENTIFIER="com.user.workinghours"
+APP_NAME="Oozee"
+IDENTIFIER="com.oozee.app"
 VERSION="1.0.0"
 INSTALL_LOCATION="/Applications"
 
@@ -45,7 +45,7 @@ chmod +x "payload/$APP_NAME.app/Contents/MacOS/launcher.sh"
 cp mac_utility "payload/$APP_NAME.app/Contents/Resources/app/"
 cp server.js "payload/$APP_NAME.app/Contents/Resources/app/"
 cp db.js "payload/$APP_NAME.app/Contents/Resources/app/"
-cp com.user.workinghours.plist "payload/$APP_NAME.app/Contents/Resources/app/"
+cp com.oozee.app.plist "payload/$APP_NAME.app/Contents/Resources/app/"
 cp -R public "payload/$APP_NAME.app/Contents/Resources/app/"
 cp -R node_modules "payload/$APP_NAME.app/Contents/Resources/app/"
 

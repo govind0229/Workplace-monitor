@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Configuration
-APP_NAME="WorkingHours"
+APP_NAME="Oozee"
 DMG_NAME="${APP_NAME}"
 DMG_VOLUME_NAME="Install ${APP_NAME}"
 VERSION="${VERSION:-1.4.0}"

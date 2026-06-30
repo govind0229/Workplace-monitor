@@ -1,11 +1,11 @@
 #!/bin/bash
 
 # Configuration
-APP_NAME="WorkingHours.app"
-IDENTIFIER="com.user.workinghours"
+APP_NAME="Oozee.app"
+IDENTIFIER="com.oozee.app"
 PLIST_NAME="$IDENTIFIER.plist"
 
-echo "Uninstalling Working Hours..."
+echo "Uninstalling Oozee..."
 
 # 1. Detect the logged-in user
 LOGGED_IN_USER=$(stat -f "%Su" /dev/console)

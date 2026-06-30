@@ -1,8 +1,8 @@
 #!/bin/bash
 
 # Configuration
-APP_NAME="WorkingHours"
-IDENTIFIER="com.user.workinghours"
+APP_NAME="Oozee"
+IDENTIFIER="com.oozee.app"
 VERSION="${VERSION:-1.4.0}"
 
 # Allow custom output directory (used by build_dmg.sh)
@@ -53,7 +53,7 @@ chmod +x "$OUTPUT_DIR/$APP_NAME.app/Contents/MacOS/mac_utility"
 cp server.js "$OUTPUT_DIR/$APP_NAME.app/Contents/Resources/app/"
 cp db.js "$OUTPUT_DIR/$APP_NAME.app/Contents/Resources/app/"
 cp package.json "$OUTPUT_DIR/$APP_NAME.app/Contents/Resources/app/"
-cp com.user.workinghours.plist "$OUTPUT_DIR/$APP_NAME.app/Contents/Resources/app/"
+cp com.oozee.app.plist "$OUTPUT_DIR/$APP_NAME.app/Contents/Resources/app/"
 cp -R public "$OUTPUT_DIR/$APP_NAME.app/Contents/Resources/app/"
 cp -R node_modules "$OUTPUT_DIR/$APP_NAME.app/Contents/Resources/app/"
 cp bundled_node/node "$OUTPUT_DIR/$APP_NAME.app/Contents/Resources/app/node"

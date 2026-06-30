@@ -3,7 +3,7 @@
 # Pre-install script to stop running WorkingHours processes
 # This runs before the app is installed/replaced
 
-APP_NAME="WorkingHours"
+APP_NAME="Oozee"
 INSTALL_PATH="/Applications/${APP_NAME}.app"
 
 echo "Pre-install: Checking for running ${APP_NAME} processes..."
@@ -19,7 +19,7 @@ pkill -f "${APP_NAME}.app"
 sleep 2
 
 # Remove LaunchAgent if it exists (will be re-registered on first launch)
-PLIST_PATH="$HOME/Library/LaunchAgents/com.user.workinghours.plist"
+PLIST_PATH="$HOME/Library/LaunchAgents/com.oozee.app.plist"
 if [ -f "$PLIST_PATH" ]; then
     echo "Unloading LaunchAgent..."
     launchctl unload "$PLIST_PATH" 2>/dev/null || true

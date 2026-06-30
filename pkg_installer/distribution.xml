@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <installer-gui-script minSpecVersion="2">
-    <title>Workplace Monitor</title>
-    <organization>com.workplacemonitor.app</organization>
+    <title>Oozee</title>
+    <organization>com.oozee.app</organization>
     <domains enable_localSystem="true" />
     <options customize="never" require-scripts="true" rootVolumeOnly="true" />
 
@@ -17,20 +17,20 @@
 
     <choices-outline>
         <line choice="default">
-            <line choice="com.workplacemonitor.app.pkg" />
+            <line choice="com.oozee.app.pkg" />
         </line>
     </choices-outline>
 
     <choice id="default" />
 
-    <choice id="com.workplacemonitor.app.pkg"
+    <choice id="com.oozee.app.pkg"
             visible="false"
             customLocation="/Applications">
-        <pkg-ref id="com.workplacemonitor.app.pkg" />
+        <pkg-ref id="com.oozee.app.pkg" />
     </choice>
 
-    <pkg-ref id="com.workplacemonitor.app.pkg"
+    <pkg-ref id="com.oozee.app.pkg"
              version="9.1.0"
-             onConclusion="none">WorkplaceMonitor-component.pkg</pkg-ref>
+             onConclusion="none">Oozee-component.pkg</pkg-ref>
 
 </installer-gui-script>
