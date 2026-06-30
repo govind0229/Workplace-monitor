@@ -13,8 +13,8 @@ set -euo pipefail
 # ──────────────────────────────────────────────────────────────
 
 # ── Configuration (override via environment) ─────────────────
-APP_NAME="${APP_NAME:-WorkplaceMonitor}"
-IDENTIFIER="${IDENTIFIER:-com.workplacemonitor.app}"
+APP_NAME="${APP_NAME:-Oozee}"
+IDENTIFIER="${IDENTIFIER:-com.oozee.app}"
 INSTALL_LOCATION="/Applications"
 
 # Detect or set architecture (x64 or arm64)
@@ -99,7 +99,7 @@ chmod +x "$MACOS/mac_utility"
 cp "$REPO_ROOT/server.js"  "$APP_RES/"
 cp "$REPO_ROOT/db.js"      "$APP_RES/"
 cp "$REPO_ROOT/package.json" "$APP_RES/"
-cp "$REPO_ROOT/com.user.workinghours.plist" "$APP_RES/"
+cp "$REPO_ROOT/com.oozee.app.plist" "$APP_RES/"
 cp -R "$REPO_ROOT/public"       "$APP_RES/"
 cp -R "$REPO_ROOT/node_modules" "$APP_RES/"
 
@@ -115,13 +115,13 @@ fi
 if [ -n "${APPLE_CERT_USER:-}" ]; then
     echo "  Signing with: $APPLE_CERT_USER"
     codesign --force --deep --options runtime --timestamp \
-        --entitlements "$SCRIPT_DIR/WorkplaceMonitor.entitlements" \
+        --entitlements "$SCRIPT_DIR/Oozee.entitlements" \
         --sign "$APPLE_CERT_USER" "$APP_BUNDLE"
 else
     # 4. Sign the .app bundle (Hardened Runtime with Location Entitlements)
     echo "Ad-hoc signing and adding entitlements..."
     codesign --force --options runtime \
-        --entitlements "$SCRIPT_DIR/WorkplaceMonitor.entitlements" \
+        --entitlements "$SCRIPT_DIR/Oozee.entitlements" \
         --sign - "$APP_BUNDLE" || true
 fi
 
@@ -133,7 +133,7 @@ cat > "$SCRIPTS_DIR/preinstall" << 'PREINSTALL_EOF'
 #!/bin/bash
 # preinstall — Stops running app processes before replacing the bundle
 
-APP_NAME="WorkplaceMonitor"
+APP_NAME="Oozee"
 APP_PATH="/Applications/${APP_NAME}.app"
 
 echo "[preinstall] Stopping running ${APP_NAME} processes..."
@@ -147,7 +147,7 @@ sleep 2
 # Unload LaunchAgent if present
 LOGGED_IN_USER=$(stat -f "%Su" /dev/console)
 USER_HOME=$(eval echo ~"$LOGGED_IN_USER")
-PLIST="$USER_HOME/Library/LaunchAgents/com.user.workinghours.plist"
+PLIST="$USER_HOME/Library/LaunchAgents/com.oozee.app.plist"
 if [ -f "$PLIST" ]; then
     echo "[preinstall] Unloading LaunchAgent..."
     sudo -u "$LOGGED_IN_USER" launchctl unload "$PLIST" 2>/dev/null || true
@@ -162,9 +162,9 @@ cat > "$SCRIPTS_DIR/postinstall" << 'POSTINSTALL_EOF'
 #!/bin/bash
 # postinstall — Removes quarantine, fixes permissions, loads LaunchAgent
 
-APP_NAME="WorkplaceMonitor"
+APP_NAME="Oozee"
 APP_PATH="/Applications/${APP_NAME}.app"
-IDENTIFIER="com.workplacemonitor.app"
+IDENTIFIER="com.oozee.app"
 PLIST_NAME="${IDENTIFIER}.plist"
 
 echo "[postinstall] Configuring ${APP_NAME}..."

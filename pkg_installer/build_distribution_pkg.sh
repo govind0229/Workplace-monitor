@@ -9,8 +9,8 @@ set -euo pipefail
 #   bash build_distribution_pkg.sh
 # ──────────────────────────────────────────────────────────────
 
-APP_NAME="${APP_NAME:-WorkplaceMonitor}"
-IDENTIFIER="${IDENTIFIER:-com.workplacemonitor.app}"
+APP_NAME="${APP_NAME:-Oozee}"
+IDENTIFIER="${IDENTIFIER:-com.oozee.app}"
 
 # Detect or set architecture (x64 or arm64)
 ARCH="${ARCH:-$(uname -m)}"
@@ -56,5 +56,5 @@ echo "✅  Distribution package: $DIST_PKG"
 echo "📏  Size: $(du -h "$DIST_PKG" | cut -f1)"
 
 if [ -f "$DIST_PKG" ]; then 
-    mv "$DIST_PKG" "$REPO_ROOT/WorkplaceMonitor-${ARCH}.pkg"
+    mv "$DIST_PKG" "$REPO_ROOT/Oozee-${ARCH}.pkg"
 fi
