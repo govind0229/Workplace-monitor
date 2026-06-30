@@ -1344,6 +1344,204 @@
     <script src="app.js?v=9.1.0"></script>
     <script src="shared-activities.js"></script>
     <script src="wellbeing.js"></script>
+    <script>
+    (function() {
+        const API_BASE = window.location.origin + '/api';
+
+        // Insert overlay HTML structure into body on load
+        const overlayHtml = `
+        <div id="loginOverlay" class="login-overlay">
+            <div class="login-box glass-card">
+                <h2 style="margin-top:0; font-weight: 800; text-align: center; background: linear-gradient(135deg, #a78bfa, #10b981); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 8px;">Oozee Enterprise</h2>
+                <p style="color: var(--text-dim); text-align: center; margin-bottom: 24px; font-size: 0.85rem; line-height: 1.4;">Sign in with your enterprise credentials to enable secure productivity and wellness monitoring.</p>
+                <div class="login-input-group">
+                    <label>Corporate Email</label>
+                    <input type="email" id="loginEmail" placeholder="employee@oozee.co.in" style="width: 100%; box-sizing: border-box; background: rgba(15, 23, 42, 0.4); border: 1px solid var(--border); color: var(--text); padding: 12px; border-radius: 8px; margin-bottom: 16px; font-size: 0.95rem; outline: none; transition: border 0.2s;">
+                </div>
+                <div class="login-input-group">
+                    <label>Password</label>
+                    <input type="password" id="loginPassword" placeholder="••••••••" style="width: 100%; box-sizing: border-box; background: rgba(15, 23, 42, 0.4); border: 1px solid var(--border); color: var(--text); padding: 12px; border-radius: 8px; margin-bottom: 20px; font-size: 0.95rem; outline: none;">
+                </div>
+                <div id="loginError" style="color: var(--danger); font-size: 0.85rem; margin-bottom: 16px; text-align: center; display: none; font-weight: 600;"></div>
+                <button id="loginSubmitBtn" class="btn primary" style="width: 100%; font-weight: 700; padding: 14px; border-radius: 8px; cursor: pointer; transition: opacity 0.2s; border: none; font-size: 1rem;">Login & Start Session</button>
+            </div>
+        </div>
+        `;
+
+        document.body.insertAdjacentHTML('beforeend', overlayHtml);
+
+        const loginOverlay = document.getElementById('loginOverlay');
+        const loginEmail = document.getElementById('loginEmail');
+        const loginPassword = document.getElementById('loginPassword');
+        const loginError = document.getElementById('loginError');
+        const loginSubmitBtn = document.getElementById('loginSubmitBtn');
+
+        // Create style block
+        const style = document.createElement('style');
+        style.textContent = `
+            .login-overlay {
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(15, 23, 42, 0.92);
+                backdrop-filter: blur(20px);
+                -webkit-backdrop-filter: blur(20px);
+                z-index: 999999;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                opacity: 0;
+                pointer-events: none;
+                transition: opacity 0.3s ease;
+            }
+            .login-overlay.active {
+                opacity: 1;
+                pointer-events: auto;
+            }
+            .login-box {
+                width: 400px;
+                padding: 40px;
+                border-radius: 24px;
+                background: rgba(30, 41, 59, 0.45) !important;
+                border: 1px solid rgba(255, 255, 255, 0.08) !important;
+                box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3) !important;
+            }
+            .login-input-group label {
+                display: block;
+                font-size: 0.75rem;
+                font-weight: 700;
+                text-transform: uppercase;
+                color: var(--text-dim);
+                margin-bottom: 8px;
+                letter-spacing: 0.05em;
+            }
+            .enterprise-user-badge {
+                background: rgba(139, 92, 246, 0.12);
+                border: 1px solid rgba(139, 92, 246, 0.25);
+                color: #a78bfa;
+                padding: 8px 16px;
+                border-radius: 99px;
+                font-size: 0.8rem;
+                font-weight: 600;
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                margin-left: auto;
+            }
+            .logout-btn-link {
+                cursor: pointer;
+                color: var(--danger);
+                font-weight: 700;
+                text-decoration: underline;
+                transition: opacity 0.2s;
+            }
+            .logout-btn-link:hover {
+                opacity: 0.8;
+            }
+        `;
+        document.head.appendChild(style);
+
+        // Append Badge element to View Titles dynamically
+        function setupBadge() {
+            const viewTitle = document.querySelector('#monitorView .view-title');
+            if (viewTitle && !document.getElementById('enterpriseBadge')) {
+                const badgeHtml = `
+                    <div id="enterpriseBadge" class="enterprise-user-badge" style="display: none;">
+                        <span id="enterpriseUserLabel">Syncing...</span>
+                        <span class="logout-btn-link" id="enterpriseLogoutBtn">Logout</span>
+                    </div>
+                `;
+                viewTitle.insertAdjacentHTML('beforeend', badgeHtml);
+                document.getElementById('enterpriseLogoutBtn').addEventListener('click', logout);
+            }
+        }
+
+        async function checkAuthStatus() {
+            try {
+                const res = await fetch('/api/local/status');
+                const data = await res.json();
+                setupBadge();
+                if (data.loggedIn) {
+                    loginOverlay.classList.remove('active');
+                    const badge = document.getElementById('enterpriseBadge');
+                    const label = document.getElementById('enterpriseUserLabel');
+                    if (badge && label) {
+                        badge.style.display = 'flex';
+                        label.textContent = `Syncing as: ${data.user.name || data.user.email}`;
+                    }
+                } else {
+                    loginOverlay.classList.add('active');
+                    const badge = document.getElementById('enterpriseBadge');
+                    if (badge) badge.style.display = 'none';
+                }
+            } catch (err) {
+                console.error('Failed auth check:', err);
+            }
+        }
+
+        async function login() {
+            const email = loginEmail.value.trim();
+            const password = loginPassword.value.trim();
+            if (!email || !password) {
+                loginError.textContent = 'Please enter both email and password';
+                loginError.style.display = 'block';
+                return;
+            }
+
+            loginSubmitBtn.disabled = true;
+            loginSubmitBtn.textContent = 'Authenticating...';
+            loginError.style.display = 'none';
+
+            try {
+                const res = await fetch('/api/local/auth', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+
+                const data = await res.json();
+                if (res.ok) {
+                    loginEmail.value = '';
+                    loginPassword.value = '';
+                    await checkAuthStatus();
+                    if (window.location.reload) window.location.reload();
+                } else {
+                    loginError.textContent = data.error || 'Authentication failed';
+                    loginError.style.display = 'block';
+                }
+            } catch (err) {
+                loginError.textContent = err.message;
+                loginError.style.display = 'block';
+            } finally {
+                loginSubmitBtn.disabled = false;
+                loginSubmitBtn.textContent = 'Login & Start Session';
+            }
+        }
+
+        async function logout() {
+            if (!confirm('Are you sure you want to log out of Oozee Enterprise?')) return;
+            try {
+                await fetch('/api/local/logout', { method: 'POST' });
+                await checkAuthStatus();
+                if (window.location.reload) window.location.reload();
+            } catch (err) {
+                console.error('Logout error:', err);
+            }
+        }
+
+        loginSubmitBtn.addEventListener('click', login);
+        loginEmail.addEventListener('keypress', (e) => { if (e.key === 'Enter') login(); });
+        loginPassword.addEventListener('keypress', (e) => { if (e.key === 'Enter') login(); });
+
+        // Initial check
+        setTimeout(() => {
+            checkAuthStatus();
+            setInterval(checkAuthStatus, 5000);
+        }, 1000);
+    })();
+    </script>
 </body>
 
 </html>

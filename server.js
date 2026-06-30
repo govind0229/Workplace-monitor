@@ -72,6 +72,7 @@ function sendNativeNotification(title, message) {
 const { db, startSession, getActiveSession, addEvent, updateSessionSeconds, completeSession, getDailyReport, getWeeklyReport, getMonthlyReport, getOfficeVisitsReport, getTodayTotal, getTodayManualTotal, hasNotifiedToday, getTodayAutomaticSession, recordAppUsage, getTodayAppUsage, getSetting, setSetting, getRecentlySentMessages, markMessageSent, createProject, getProjects, deleteProject, getProjectReport, getLastSyncedId, updateSyncedId, getUnsyncedData } = require('./db');
 const cors = require('cors');
 const { syncStatus } = require('./services/statusSyncService');
+const cloudSyncService = require('./services/cloudSyncService');
 
 // Self-healing: Reset break interval settings if they are set to 1 minute (from testing/demo mode)
 const currentBreakInterval = getSetting('breakInterval');
@@ -251,6 +252,68 @@ function getSmartBreakMessage(sessionType = 'manual', overrideSlot = null, inten
 const app = express();
 app.use(cors());
 app.use(express.json());
+
+// Local proxy endpoints for Cloud Enterprise authentication and sync status
+app.post('/api/local/auth', async (req, res) => {
+    const { email, password } = req.body;
+    try {
+        const response = await fetch('http://localhost:3001/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password })
+        });
+        if (response.ok) {
+            const data = await response.json();
+            setSetting('auth_token', data.token);
+            setSetting('user_email', data.user.email);
+            setSetting('user_name', data.user.name);
+            setSetting('user_role', data.user.role);
+            // Trigger sync and policy pulls immediately
+            await cloudSyncService.pullPolicies();
+            await cloudSyncService.syncData();
+            res.json({ success: true, user: data.user });
+        } else {
+            const errData = await response.json();
+            res.status(response.status).json({ error: errData.error || 'Login failed' });
+        }
+    } catch (err) {
+        res.status(500).json({ error: 'Cannot connect to Cloud Enterprise Server: ' + err.message });
+    }
+});
+
+app.post('/api/local/logout', (req, res) => {
+    setSetting('auth_token', '');
+    setSetting('user_email', '');
+    setSetting('user_name', '');
+    setSetting('user_role', '');
+    setSetting('policy_is_enforced', '0');
+    res.json({ success: true });
+});
+
+app.get('/api/local/status', (req, res) => {
+    const token = getSetting('auth_token');
+    if (!token) {
+        return res.json({ loggedIn: false });
+    }
+    res.json({
+        loggedIn: true,
+        user: {
+            email: getSetting('user_email'),
+            name: getSetting('user_name'),
+            role: getSetting('user_role')
+        }
+    });
+});
+
+// Periodic Cloud Synchronizer & Policy Pull (every 10 seconds for real-time reactivity in dev/demo)
+setInterval(async () => {
+    try {
+        await cloudSyncService.syncData();
+        await cloudSyncService.pullPolicies();
+    } catch (err) {
+        console.error('[Background Sync] Failed run:', err.message);
+    }
+}, 10000);
 
 // Prevent caching for all routes (important for static assets in local webview)
 app.use((req, res, next) => {
