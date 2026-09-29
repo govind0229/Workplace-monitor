@@ -1,0 +1,142 @@
+const express = require('express');
+const prisma = require('../lib/prisma');
+const { authenticate } = require('../middleware/auth');
+
+const router = express.Router();
+
+/**
+ * POST /api/sync
+ * Ingests telemetry data from desktop agents (sessions, lock events, app usage).
+ */
+router.post('/', authenticate, async (req, res) => {
+  try {
+    const user = req.user;
+    const userId = user.id;
+    const companyId = user.companyId;
+
+    const { sessions, lockEvents, appUsage } = req.body;
+
+    // 1. Determine user current status from lock events
+    let userStatus = user.status || 'active';
+    if (lockEvents && Array.isArray(lockEvents) && lockEvents.length > 0) {
+      const lastEvent = [...lockEvents].sort((a, b) => {
+        const ta = new Date(a.timestamp || 0).getTime();
+        const tb = new Date(b.timestamp || 0).getTime();
+        return ta - tb || (parseInt(a.id) || 0) - (parseInt(b.id) || 0);
+      })[lockEvents.length - 1];
+      userStatus = lastEvent.event_type === 'lock' ? 'away' : 'active';
+    }
+
+    // 2. Perform upserts in a transaction
+    await prisma.$transaction(async (tx) => {
+      // Update user status and last seen
+      await tx.user.update({
+        where: { id: userId },
+        data: {
+          status: userStatus,
+          lastSeen: new Date()
+        }
+      });
+
+      // Sync Sessions
+      if (sessions && Array.isArray(sessions) && sessions.length > 0) {
+        for (const s of sessions) {
+          const localSessionId = parseInt(s.id);
+          if (isNaN(localSessionId)) continue;
+
+          await tx.syncedSession.upsert({
+            where: {
+              userId_localSessionId: {
+                userId,
+                localSessionId
+              }
+            },
+            create: {
+              companyId,
+              userId,
+              localSessionId,
+              date: s.date ? String(s.date) : null,
+              startTime: s.start_time ? new Date(s.start_time) : null,
+              endTime: s.end_time ? new Date(s.end_time) : null,
+              totalSeconds: parseInt(s.total_seconds) || 0,
+              status: s.status ? String(s.status) : null,
+              type: s.type ? String(s.type) : 'manual'
+            },
+            update: {
+              endTime: s.end_time ? new Date(s.end_time) : undefined,
+              totalSeconds: parseInt(s.total_seconds) || 0,
+              status: s.status ? String(s.status) : undefined
+            }
+          });
+        }
+      }
+
+      // Sync Lock Events
+      if (lockEvents && Array.isArray(lockEvents) && lockEvents.length > 0) {
+        for (const e of lockEvents) {
+          const localEventId = parseInt(e.id);
+          if (isNaN(localEventId)) continue;
+
+          // Check if already synced to avoid duplicate error
+          const existing = await tx.syncedLockEvent.findUnique({
+            where: {
+              userId_localEventId: {
+                userId,
+                localEventId
+              }
+            }
+          });
+
+          if (!existing) {
+            await tx.syncedLockEvent.create({
+              data: {
+                companyId,
+                userId,
+                localEventId,
+                localSessionId: e.session_id ? parseInt(e.session_id) : null,
+                eventType: e.event_type ? String(e.event_type) : null,
+                timestamp: e.timestamp ? new Date(e.timestamp) : new Date(),
+                reason: e.reason ? String(e.reason) : null
+              }
+            });
+          }
+        }
+      }
+
+      // Sync App Usage
+      if (appUsage && Array.isArray(appUsage) && appUsage.length > 0) {
+        for (const u of appUsage) {
+          const localUsageId = parseInt(u.id);
+          if (isNaN(localUsageId)) continue;
+
+          await tx.syncedAppUsage.upsert({
+            where: {
+              userId_localUsageId: {
+                userId,
+                localUsageId
+              }
+            },
+            create: {
+              companyId,
+              userId,
+              localUsageId,
+              date: u.date ? String(u.date) : null,
+              appName: String(u.app_name || 'Unknown'),
+              totalSeconds: parseInt(u.total_seconds) || 0
+            },
+            update: {
+              totalSeconds: parseInt(u.total_seconds) || 0
+            }
+          });
+        }
+      }
+    });
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[Sync Error]', err);
+    res.status(500).json({ error: err.message || 'Telemetry sync failed' });
+  }
+});
+
+module.exports = router;

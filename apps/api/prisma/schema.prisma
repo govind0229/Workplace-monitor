@@ -1,0 +1,138 @@
+// This is your Prisma schema file
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Company {
+  id                   String            @id @default(uuid())
+  name                 String
+  domain               String?           @unique
+  logoUrl              String?
+  officeWifiSsid       String?
+  officeLatitude       Float?
+  officeLongitude      Float?
+  officeGeofenceRadius Float?
+  users                User[]
+  policy               Policy?
+  syncedSessions       SyncedSession[]
+  syncedLockEvents     SyncedLockEvent[]
+  syncedAppUsage       SyncedAppUsage[]
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+}
+
+model User {
+  id                         String            @id @default(uuid())
+  email                      String            @unique
+  password                   String
+  name                       String
+  role                       Role              @default(EMPLOYEE)
+  status                     String            @default("offline") // 'active', 'away', 'break', 'offline'
+  avatarUrl                  String?
+  clockInTime                String?
+  clockOutTime               String?
+  lastSeen                   DateTime?         @default(now())
+  breakIntervalOverride      Int?
+  enforceScreenLockOverride  Int?
+  companyId                  String
+  company                    Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  logs                       TimeLog[]
+  syncedSessions             SyncedSession[]
+  syncedLockEvents           SyncedLockEvent[]
+  syncedAppUsage             SyncedAppUsage[]
+  createdAt                  DateTime          @default(now())
+  updatedAt                  DateTime          @updatedAt
+
+  @@index([companyId])
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+  EMPLOYEE
+}
+
+model Policy {
+  id                   String   @id @default(uuid())
+  companyId            String   @unique
+  company              Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  breakIntervalMinutes Int      @default(30)
+  enforceScreenLock    Int      @default(1) // 1 = true, 0 = false
+  activeHoursStart     String   @default("09:00")
+  activeHoursEnd       String   @default("18:00")
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
+model SyncedSession {
+  id             String    @id @default(uuid())
+  companyId      String
+  company        Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  localSessionId Int
+  date           String?
+  startTime      DateTime?
+  endTime        DateTime?
+  totalSeconds   Int       @default(0)
+  status         String?   // 'active', 'paused', 'completed'
+  type           String?   // 'manual', 'automatic'
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([userId, localSessionId])
+  @@index([companyId, date])
+}
+
+model SyncedLockEvent {
+  id             String    @id @default(uuid())
+  companyId      String
+  company        Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  localEventId   Int
+  localSessionId Int?
+  eventType      String?   // 'lock', 'unlock'
+  timestamp      DateTime?
+  reason         String?
+  createdAt      DateTime  @default(now())
+
+  @@unique([userId, localEventId])
+  @@index([companyId, timestamp])
+}
+
+model SyncedAppUsage {
+  id           String   @id @default(uuid())
+  companyId    String
+  company      Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  localUsageId Int
+  date         String?
+  appName      String
+  totalSeconds Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([userId, localUsageId])
+  @@index([companyId, date])
+}
+
+model TimeLog {
+  id          String    @id @default(uuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  startTime   DateTime
+  endTime     DateTime?
+  activity    String?
+  idleMinutes Int       @default(0)
+  createdAt   DateTime  @default(now())
+
+  @@index([userId])
+}

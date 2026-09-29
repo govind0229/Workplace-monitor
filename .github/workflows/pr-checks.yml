@@ -78,10 +78,17 @@ jobs:
           
           echo "Success: Version v$VERSION is a valid increment over $LATEST_VERSION."
 
+      - name: Run Automated Tests
+        run: npm test
+
       - name: Compile Swift Native App
         run: |
           # Ensure the swift file can be successfully compiled without errors
-          swiftc mac_utility.swift -framework WebKit -o /tmp/mac_utility_test
+          SWIFT_PATH="apps/agent/mac_utility.swift"
+          if [ ! -f "$SWIFT_PATH" ]; then
+            SWIFT_PATH="mac_utility.swift"
+          fi
+          swiftc "$SWIFT_PATH" -framework WebKit -o /tmp/mac_utility_test
           echo "Swift compilation successful."
 
       - name: Check Bash Scripts Syntax

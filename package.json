@@ -1,20 +1,27 @@
 {
-  "name": "oozee",
-  "version": "9.1.0",
-  "description": "",
-  "main": "server.js",
+  "name": "workplace-monitor-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
   "scripts": {
-    "start": "node server.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs",
-  "dependencies": {
-    "better-sqlite3": "12.6.2",
-    "cors": "2.8.6",
-    "express": "5.2.1",
-    "tracery-grammar": "2.8.4"
+    "dev": "bash scripts/dev-all.sh",
+    "dev:all": "bash scripts/dev-all.sh",
+    "dev:api": "npm --prefix apps/api run dev",
+    "start:api": "npm --prefix apps/api start",
+    "test:api": "npm --prefix apps/api test",
+    "dev:web": "npm --prefix apps/web run dev",
+    "build:web": "npm --prefix apps/web run build",
+    "lint:web": "npm --prefix apps/web run lint",
+    "start:agent": "npm --prefix apps/agent start",
+    "test:agent": "node apps/agent/test_server.js",
+    "db:generate": "npm --prefix apps/api run db:generate",
+    "db:migrate": "npm --prefix apps/api run db:migrate",
+    "db:deploy": "npm --prefix apps/api run db:deploy",
+    "test:auto": "node scripts/auto_test.js",
+    "test:online": "node scripts/auto_test.js",
+    "test:watch": "node scripts/auto_test.js --watch",
+    "test": "node scripts/auto_test.js"
   }
 }

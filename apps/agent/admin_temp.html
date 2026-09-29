@@ -1,0 +1,2278 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Oozee Cloud Admin Console</title>
+    <script>
+        // Avatar error fallback
+        function handleAvatarError(img) {
+            img.src = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iIzYzNjZmMSI+PHBhdGggZD0iTTEyIDJDNi40OCAyIDIgNi40OCAyIDIDEyczQuNDggMTAgMTAgMTAgMTAtNC40OCAxMC0xMFMxNy41MiAyIDEyIDJ6bTAgM2MxLjY2IDAgMyAxLjM0IDMgM3MtMS4zNCAzLTMgMy0zLTEuMzQtMy0zIDEuMzQtMyAzLTN6bTAgMTQuMGMtMi41IDAtNC43MS0xLjI4LTYtMy4yMi4wMy0xLjk5IDQtMy4wOCA2LTMuMDggMS45OSAwIDUuOTcgMS4wOSA2IDMuMDgtMS4yOSAxLjk0LTMuNSAgMy4yMi02IDMuMnoiLz48L3N2Zz4=';
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+        :root {
+            --bg: #09090b;
+            --surface: rgba(255, 255, 255, 0.03);
+            --surface-hover: rgba(255, 255, 255, 0.06);
+            --border: rgba(255, 255, 255, 0.08);
+            --border-hover: rgba(255, 255, 255, 0.15);
+            --text: #fafafa;
+            --text-dim: #a1a1aa;
+            --primary: #8b5cf6;
+            --primary-dim: rgba(139, 92, 246, 0.15);
+            --secondary: #10b981;
+            --secondary-dim: rgba(16, 185, 129, 0.15);
+            --accent: #0ea5e9;
+            --danger: #ef4444;
+            --sidebar-bg: rgba(9, 9, 11, 0.7);
+            --radius: 20px;
+            --radius-sm: 12px;
+            --blur: blur(16px);
+            --shadow-glass: 0 4px 24px -8px rgba(0, 0, 0, 0.2);
+        }
+        body[data-theme="light"] {
+            --bg: #f4f4f7;
+            --surface: #ffffff;
+            --surface-hover: #fafafa;
+            --border: #e4e4eb;
+            --border-hover: #d4d4db;
+            --text: #18181b;
+            --text-dim: #71717a;
+            --primary: #6366f1;
+            --primary-dim: rgba(99, 102, 241, 0.08);
+            --secondary: #10b981;
+            --secondary-dim: rgba(16, 185, 129, 0.08);
+            --accent: #3b82f6;
+            --danger: #ef4444;
+            --sidebar-bg: #ffffff;
+            --blur: none;
+            --shadow-glass: 0 4px 20px rgba(0, 0, 0, 0.02);
+        }
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            margin: 0;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+            position: relative;
+            transition: background 0.3s, color 0.3s;
+        }
+
+        /* Ambient Glow Orbs */
+        .bg-orb {
+            position: absolute;
+            width: 500px;
+            height: 500px;
+            border-radius: 50%;
+            filter: blur(120px);
+            z-index: -1;
+            opacity: 0.08;
+            pointer-events: none;
+            animation: float 25s infinite alternate;
+        }
+        .orb-1 { top: -10%; left: -10%; background: var(--primary); }
+        .orb-2 { bottom: -10%; right: 10%; background: var(--secondary); }
+        @keyframes float {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(60px, 40px) scale(1.15); }
+        }
+
+        /* Scrollbars */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--border-hover);
+        }
+
+        /* Sidebar Styling */
+        .sidebar {
+            width: 260px;
+            background: var(--sidebar-bg);
+            backdrop-filter: var(--blur);
+            -webkit-backdrop-filter: var(--blur);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            padding: 28px 24px;
+            box-sizing: border-box;
+            z-index: 10;
+        }
+        .logo-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 32px;
+        }
+        .logo-img {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            box-shadow: 0 4px 12px var(--primary-dim);
+        }
+        .logo-text {
+            font-weight: 800;
+            font-size: 1.35rem;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.02em;
+        }
+        .nav-menu {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .nav-item {
+            padding: 12px 16px;
+            border-radius: 12px;
+            cursor: pointer;
+            font-weight: 600;
+            color: var(--text-dim);
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            border: 1px solid transparent;
+            position: relative;
+        }
+        .nav-item::before {
+            content: "";
+            position: absolute;
+            left: 0;
+            top: 25%;
+            height: 50%;
+            width: 3px;
+            background: var(--primary);
+            border-radius: 0 4px 4px 0;
+            transform: scaleX(0);
+            transition: transform 0.2s;
+        }
+        .nav-item.active::before {
+            transform: scaleX(1);
+        }
+        .nav-item:hover {
+            background: var(--surface-hover);
+            color: var(--text);
+            border-color: var(--border);
+        }
+        .nav-item.active {
+            background: var(--primary-dim);
+            color: var(--text);
+            border-color: rgba(139, 92, 246, 0.25);
+        }
+        .nav-section-title {
+            font-size: 0.68rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-dim);
+            padding: 16px 16px 6px 16px;
+            margin-top: 10px;
+        }
+
+        /* Main Workspace */
+        .main-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            box-sizing: border-box;
+            position: relative;
+            z-index: 1;
+        }
+        header {
+            padding: 24px 40px;
+            border-bottom: 1px solid var(--border);
+            background: rgba(255, 255, 255, 0.01);
+            backdrop-filter: var(--blur);
+            -webkit-backdrop-filter: var(--blur);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        h1 { margin: 0; font-size: 1.6rem; font-weight: 800; letter-spacing: -0.02em; }
+        .tenant-selector-group {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .tenant-selector-group select {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-weight: 600;
+            outline: none;
+            color: var(--text);
+            cursor: pointer;
+            transition: border 0.2s;
+        }
+        .tenant-selector-group select:focus {
+            border-color: var(--primary);
+        }
+        .view-pane {
+            display: none;
+            padding: 40px;
+            flex-direction: column;
+            gap: 32px;
+        }
+        .view-pane.active {
+            display: flex;
+        }
+
+        /* Metrics Cards */
+        .telemetry-row {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+        }
+        .telemetry-card {
+            background: var(--surface);
+            backdrop-filter: var(--blur);
+            -webkit-backdrop-filter: var(--blur);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            box-shadow: var(--shadow-glass);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .telemetry-card:hover {
+            transform: translateY(-2px);
+            border-color: var(--border-hover);
+            box-shadow: 0 12px 24px rgba(0, 0, 0, 0.05);
+        }
+        .telemetry-icon { font-size: 1.5rem; }
+        .telemetry-label { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; color: var(--text-dim); letter-spacing: 0.05em; }
+        .telemetry-val { font-size: 2rem; font-weight: 800; }
+
+        /* Grid sections */
+        .workspace-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 32px;
+            align-items: start;
+        }
+        .card {
+            background: var(--surface);
+            backdrop-filter: var(--blur);
+            -webkit-backdrop-filter: var(--blur);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 32px;
+            box-shadow: var(--shadow-glass);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .card:hover {
+            transform: translateY(-2px);
+            border-color: var(--border-hover);
+        }
+        .card h2 { margin: 0 0 8px 0; font-size: 1.25rem; font-weight: 800; letter-spacing: -0.01em; }
+        
+        /* Table Styling */
+        table {
+            border-collapse: collapse;
+            width: 100%;
+        }
+        th, td { padding: 16px; text-align: left; }
+        th { color: var(--text-dim); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 2px solid var(--border); }
+        td { color: var(--text-dim); border-bottom: 1px solid var(--border); }
+        tr:hover td { color: var(--text); background: var(--surface-hover); }
+        
+        /* Wellness widget radial */
+        .wellness-radial-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            gap: 20px;
+        }
+        .radial-svg {
+            transform: rotate(-90deg);
+            width: 120px;
+            height: 120px;
+        }
+        .radial-bg { fill: none; stroke: var(--border); stroke-width: 10; }
+        .radial-fill { fill: none; stroke: url(#radialGrad); stroke-width: 10; stroke-linecap: round; transition: stroke-dashoffset 0.5s ease; }
+        .wellness-percentage {
+            position: absolute;
+            font-size: 1.6rem;
+            font-weight: 800;
+            color: var(--text);
+        }
+
+        /* Timeline Rows */
+        .timeline-container { display: flex; flex-direction: column; gap: 16px; margin-top: 16px; }
+        .timeline-row-item { display: grid; grid-template-columns: 120px 1fr; gap: 20px; align-items: center; padding: 12px 16px; border: 1px solid transparent; border-radius: 12px; transition: all 0.2s; }
+        .timeline-row-item:hover { background: var(--surface-hover); border-color: var(--border); }
+        .timeline-row-item.selected-employee { border-color: var(--primary); box-shadow: 0 0 12px var(--primary-dim); transform: translateY(-1px); background: var(--surface-hover); }
+        .timeline-user-profile { display: flex; align-items: center; gap: 10px; }
+        .user-avatar { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; }
+        .timeline-bar { height: 16px; border-radius: 99px; background: var(--border); display: flex; overflow: hidden; position: relative; }
+        .timeline-segment { height: 100%; transition: opacity 0.2s; cursor: pointer; }
+        .timeline-segment:hover { opacity: 0.85; }
+        .timeline-segment.focus { background: linear-gradient(to right, var(--primary), #d946ef); }
+        .timeline-segment.private { background: linear-gradient(to right, var(--accent), #00f2fe); }
+        .timeline-segment.idle { background: #f59e0b; }
+        .timeline-segment.other { background: var(--border); }
+
+        /* Forms inputs */
+        .form-group { display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; }
+        input[type="text"], input[type="email"], input[type="password"], input[type="number"], select, textarea {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 12px;
+            border-radius: 8px;
+            outline: none;
+            font-size: 0.95rem;
+            box-sizing: border-box;
+            width: 100%;
+            transition: all 0.25s;
+        }
+        input[type="text"]:focus, input[type="email"]:focus, input[type="password"]:focus, input[type="number"]:focus, textarea:focus, select:focus {
+            border-color: var(--primary);
+            background: var(--surface-hover);
+            box-shadow: 0 0 0 2px var(--primary-dim);
+        }
+        .btn {
+            background: linear-gradient(135deg, var(--primary) 0%, #d946ef 100%);
+            color: white;
+            border: none;
+            padding: 14px 20px;
+            border-radius: 8px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.25s;
+            box-shadow: 0 4px 12px var(--primary-dim);
+        }
+        .btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(139, 92, 246, 0.3);
+        }
+        
+        .alert-banner {
+            background: var(--secondary-dim);
+            border: 1px solid rgba(16, 185, 129, 0.2);
+            color: var(--secondary);
+            padding: 16px 24px;
+            border-radius: 12px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 0.9rem;
+        }
+        body[data-theme="light"] .alert-banner {
+            background: rgba(5, 150, 105, 0.08);
+            border-color: rgba(5, 150, 105, 0.2);
+            color: #065f46;
+        }
+
+        .tooltip {
+            position: absolute;
+            background: #0f172a;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 0.75rem;
+            pointer-events: none;
+            display: none;
+            z-index: 10;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+
+        /* Admin Login Screen Styles */
+        .login-split-container {
+            display: flex;
+            width: 1000px;
+            max-width: 90%;
+            background: var(--surface);
+            backdrop-filter: var(--blur);
+            -webkit-backdrop-filter: var(--blur);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+            animation: fadeIn 0.5s ease-out;
+        }
+        
+        body[data-theme="light"] .login-split-container {
+            background: #ffffff;
+            border-color: rgba(0, 0, 0, 0.06);
+            box-shadow: 0 24px 60px rgba(15, 23, 42, 0.08);
+        }
+
+        .login-info-panel {
+            flex: 1;
+            background: linear-gradient(135deg, rgba(139, 92, 246, 0.1) 0%, rgba(217, 70, 239, 0.05) 100%);
+            padding: 60px 50px;
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .login-info-panel h2 {
+            font-size: 2.2rem;
+            margin: 0 0 16px 0;
+            line-height: 1.2;
+            background: linear-gradient(to right, #8b5cf6, #d946ef);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .login-info-panel > p {
+            color: var(--text-dim);
+            font-size: 1.05rem;
+            line-height: 1.6;
+            margin: 0 0 40px 0;
+        }
+
+        .feature-list {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .feature-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 16px;
+        }
+
+        .feature-icon {
+            font-size: 1.5rem;
+            background: var(--surface-hover);
+            padding: 12px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+        }
+
+        .feature-item div {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            text-align: left;
+        }
+
+        .feature-item strong {
+            color: var(--text);
+            font-size: 1rem;
+        }
+
+        .feature-item span {
+            color: var(--text-dim);
+            font-size: 0.85rem;
+            line-height: 1.4;
+        }
+
+        .login-form-panel {
+            flex: 1;
+            padding: 60px 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .login-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: var(--bg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            transition: background 0.3s;
+        }
+        .login-card {
+            background: var(--surface);
+            backdrop-filter: var(--blur);
+            -webkit-backdrop-filter: var(--blur);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 40px;
+            width: 420px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.15);
+            text-align: center;
+            color: var(--text);
+            transition: all 0.3s;
+        }
+        body[data-theme="light"] .login-overlay {
+            background: #f1f5f9;
+        }
+        body[data-theme="light"] .login-card {
+            background: #ffffff;
+            border-color: rgba(0, 0, 0, 0.06);
+            box-shadow: 0 20px 50px rgba(15, 23, 42, 0.05);
+        }
+        .login-card h2 {
+            margin: 0 0 8px 0;
+            font-size: 1.8rem;
+            font-weight: 800;
+            background: linear-gradient(to right, #8b5cf6, #d946ef);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.01em;
+        }
+        .login-card p {
+            color: var(--text-dim);
+            margin: 0 0 28px 0;
+            font-size: 0.95rem;
+        }
+        .login-card .form-group {
+            text-align: left;
+            margin-bottom: 20px;
+        }
+        .login-card label {
+            color: var(--text-dim);
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+        .login-card input {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 14px;
+            border-radius: 12px;
+            font-size: 0.95rem;
+            width: 100%;
+            box-sizing: border-box;
+            outline: none;
+            transition: all 0.3s;
+        }
+        .login-card input:focus {
+            border-color: var(--primary);
+            background: var(--surface-hover);
+            box-shadow: 0 0 0 2px var(--primary-dim);
+        }
+        body[data-theme="light"] .login-card input {
+            background: #f8fafc;
+            border-color: #cbd5e1;
+            color: #0f172a;
+        }
+        body[data-theme="light"] .login-card input:focus {
+            border-color: #8b5cf6;
+            background: #ffffff;
+        }
+        .login-card button {
+            width: 100%;
+            background: linear-gradient(135deg, #8b5cf6 0%, #d946ef 100%);
+            border: none;
+            padding: 16px;
+            border-radius: 12px;
+            color: white;
+            font-weight: 700;
+            font-size: 1rem;
+            cursor: pointer;
+            box-shadow: 0 10px 20px -5px rgba(139, 92, 246, 0.3);
+            transition: all 0.3s;
+            margin-top: 10px;
+        }
+        .login-card button:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 12px 24px -5px rgba(139, 92, 246, 0.4);
+        }
+        .login-error {
+            background: rgba(239, 68, 68, 0.08);
+            border: 1px solid rgba(239, 68, 68, 0.2);
+            color: var(--danger);
+            padding: 12px;
+            border-radius: 10px;
+            font-size: 0.85rem;
+            margin-bottom: 20px;
+            display: none;
+            text-align: left;
+        }
+        .sidebar-footer {
+            margin-top: auto;
+            border-top: 1px solid var(--border);
+            padding-top: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .admin-profile-name {
+            font-weight: 700;
+            font-size: 0.9rem;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            color: var(--text);
+        }
+        .admin-profile-role {
+            font-size: 0.75rem;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+        }
+        .admin-logout-btn {
+            color: var(--danger);
+            cursor: pointer;
+            font-weight: 700;
+            font-size: 0.85rem;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 4px;
+            transition: opacity 0.2s;
+        }
+        .admin-logout-btn:hover {
+            opacity: 0.8;
+        }
+    </style>
+</head>
+<body>
+    <!-- Background Glow Orbs -->
+    <div class="bg-orb orb-1"></div>
+    <div class="bg-orb orb-2"></div>
+
+    <!-- Admin Login Screen -->
+    <div id="adminLoginOverlay" class="login-overlay">
+        <div class="login-split-container">
+            <!-- Left Info Panel -->
+            <div class="login-info-panel">
+                <div class="logo-row" style="padding: 0; margin-bottom: 20px; border-bottom: none;">
+                    <div class="logo-img" style="width: 48px; height: 48px; font-size: 1.5rem;">O</div>
+                    <div class="logo-text" style="font-size: 1.8rem;">Oozee</div>
+                </div>
+                <h2>Next-Gen Workforce Analytics</h2>
+                <p>Empower your organization with real-time telemetry, automated policy enforcement, and wellness insights. Gain unprecedented visibility into employee productivity and operational health.</p>
+                
+                <div class="feature-list">
+                    <div class="feature-item">
+                        <span class="feature-icon">🛡️</span>
+                        <div>
+                            <strong>Dynamic Policy Enforcement</strong>
+                            <span>Seamlessly apply break intervals and screen locks across all active sessions.</span>
+                        </div>
+                    </div>
+                    <div class="feature-item">
+                        <span class="feature-icon">📊</span>
+                        <div>
+                            <strong>Real-Time Telemetry</strong>
+                            <span>Monitor live active, idle, and offline statuses for your entire workforce.</span>
+                        </div>
+                    </div>
+                    <div class="feature-item">
+                        <span class="feature-icon">⏳</span>
+                        <div>
+                            <strong>Automated Timesheets</strong>
+                            <span>Accurate overtime calculation based on scheduled working hours.</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Right Login Form -->
+            <div class="login-form-panel">
+                <div class="login-card" style="box-shadow: none; border: none; background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0; width: 100%; max-width: 400px;">
+                    <!-- Dynamic Logo Container -->
+                    <div id="adminLogoContainer" style="display: none; margin-bottom: 20px; justify-content: center; align-items: center;">
+                        <img id="adminLogoImg" src="" style="max-height: 50px; border-radius: 8px;">
+                    </div>
+                    <h2 id="adminLoginHeader">Welcome Back</h2>
+                    <p style="margin-bottom: 30px;">Sign in to your admin dashboard</p>
+                    <div id="adminLoginError" class="login-error"></div>
+                    <div class="form-group" style="text-align: left; margin-bottom: 24px;">
+                        <label style="font-size: 0.85rem; font-weight: 600;">Admin Email</label>
+                        <input type="text" id="adminEmail" placeholder="admin@company.com" style="margin-top: 8px;">
+                    </div>
+                    <div class="form-group" style="text-align: left; margin-bottom: 32px;">
+                        <label style="font-size: 0.85rem; font-weight: 600;">Password</label>
+                        <input type="password" id="adminPassword" placeholder="••••••••" style="margin-top: 8px;">
+                    </div>
+                    <button id="adminLoginBtn" onclick="handleAdminLogin()" style="width: 100%; margin-top: 10px;">Sign In as Admin</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <div class="logo-row">
+            <div class="logo-img" id="sidebarLogoLetter">O</div>
+            <div class="logo-text">Oozee</div>
+        </div>
+        <div class="nav-menu">
+            <div class="nav-section-title">Overview</div>
+            <div class="nav-item active" data-target="dashboardView">
+                📊 Dashboard
+            </div>
+            <div class="nav-section-title">Management</div>
+            <div class="nav-item" data-target="policiesView">
+                🛡️ Policies
+            </div>
+            <div class="nav-item" data-target="samlView">
+                🔑 SAML & Branding
+            </div>
+            <div class="nav-section-title">Accounts</div>
+            <div class="nav-item" data-target="usersView">
+                👥 Employees
+            </div>
+            <div class="nav-section-title">Settings</div>
+            <div class="nav-item" data-target="profileView">
+                👤 Admin Profile
+            </div>
+        </div>
+        <div class="sidebar-footer" style="display: flex; flex-direction: column; gap: 12px; border-top: 1px solid var(--border); padding-top: 20px; margin-top: auto; padding-bottom: 8px;">
+            <div style="display: flex; align-items: center; gap: 12px;">
+                <img id="sidebarAdminAvatar" style="width: 36px; height: 36px; border-radius: 50%; object-fit: cover; background: var(--border); border: 2px solid var(--primary);" src="" onerror="handleAvatarError(this)">
+                <div style="display: flex; flex-direction: column; min-width: 0;">
+                    <div class="admin-profile-name" id="sidebarAdminName" style="font-weight: 700; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text);">Admin</div>
+                    <div class="admin-profile-role" id="sidebarAdminRole" style="font-size: 0.75rem; color: var(--text-dim);">Company Admin</div>
+                </div>
+            </div>
+            <div class="admin-logout-btn" onclick="handleAdminLogout()" style="cursor: pointer; color: var(--danger); font-weight: 600; font-size: 0.8rem; display: flex; align-items: center; gap: 8px;">
+                <span>🚪</span> Logout
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Container -->
+    <div class="main-container">
+        <header>
+            <div>
+                <h1 id="headerTenantName">Oozee Enterprise Portal</h1>
+                <p style="color: var(--text-dim); margin: 4px 0 0 0;" id="headerTenantDomain">Acme Corp Corporate Directory</p>
+            </div>
+            <div class="tenant-selector-group">
+                <button onclick="exportEmployeeCSV()" style="background: var(--surface); border: 1px solid var(--border); color: var(--text); padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 600; display: flex; align-items: center; gap: 6px; transition: all 0.2s;">
+                    📥 Export CSV
+                </button>
+                <button id="themeToggleBtn" onclick="toggleAdminTheme()" style="background: var(--surface); border: 1px solid var(--border); color: var(--text); padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 600; display: flex; align-items: center; gap: 6px; transition: all 0.2s;">
+                    <span id="themeToggleIcon">🌙</span> Theme
+                </button>
+                <label>Company Sandbox:</label>
+                <select id="tenantSelect" onchange="loadTenantMetrics()">
+                    <!-- Options populated dynamically -->
+                </select>
+            </div>
+        </header>
+
+        <!-- Tooltip -->
+        <div id="timelineTooltip" class="tooltip"></div>
+
+        <!-- 1. DASHBOARD VIEW -->
+        <div id="dashboardView" class="view-pane active">
+            <!-- Overtime alert banner -->
+            <div class="alert-banner">
+                <span>🔔</span>
+                <span id="overtimeAlertText">Danish Client recorded the highest overtime 02h 39m beyond scheduled working hours.</span>
+            </div>
+
+            <!-- Live Telemetry Counts -->
+            <div class="telemetry-row">
+                <div class="telemetry-card">
+                    <div class="telemetry-icon" style="color: var(--secondary);">🟢</div>
+                    <div class="telemetry-label">Online</div>
+                    <div class="telemetry-val" style="color: var(--secondary);" id="telOnline">50</div>
+                </div>
+                <div class="telemetry-card">
+                    <div class="telemetry-icon" style="color: var(--primary);">👥</div>
+                    <div class="telemetry-label">Attended</div>
+                    <div class="telemetry-val" id="telAttended">52</div>
+                </div>
+                <div class="telemetry-card">
+                    <div class="telemetry-icon" style="color: #f59e0b;">⏳</div>
+                    <div class="telemetry-label">Idle</div>
+                    <div class="telemetry-val" style="color: #f59e0b;" id="telIdle">2</div>
+                </div>
+                <div class="telemetry-card">
+                    <div class="telemetry-icon" style="color: var(--text-dim);">🏠</div>
+                    <div class="telemetry-label">Leave</div>
+                    <div class="telemetry-val" style="color: var(--text-dim);" id="telLeave">0</div>
+                </div>
+            </div>
+
+            <div class="workspace-grid">
+                <!-- User Activity Timeline -->
+                <div class="card">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:24px; border-bottom:1px solid var(--border); padding-bottom:16px;">
+                        <div>
+                            <h2 style="margin:0;">Live Session Blocks & Core Timeline</h2>
+                            <p style="color: var(--text-dim); margin: 4px 0 0 0; font-size:0.85rem;">Daily focus blocks, screen activity, and idle logs synced from client devices.</p>
+                        </div>
+                        <div style="display:flex; align-items:center; gap:8px;">
+                            <input type="text" id="employeeSearchInput" placeholder="🔍 Search name/email..." style="background:var(--surface); border:1px solid var(--border); color:var(--text); padding:8px 12px; border-radius:8px; font-size:0.85rem; width:180px; font-family:inherit; outline:none; transition:all 0.2s;">
+                            <select id="employeeStatusFilter" style="background:var(--surface); border:1px solid var(--border); color:var(--text); padding:8px 12px; border-radius:8px; font-size:0.85rem; font-family:inherit; cursor:pointer; outline:none;">
+                                <option value="all">All Statuses</option>
+                                <option value="active">Active</option>
+                                <option value="idle">Idle / Away</option>
+                                <option value="offline">Offline</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="timeline-container" id="timelineContainerList">
+                        <!-- Populated dynamically -->
+                    </div>
+                </div>
+
+                <!-- Right Column Panel Wrapper -->
+                <div style="display:flex; flex-direction:column; gap:24px;">
+                    <!-- Wellness circular widget -->
+                    <div class="card" style="display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative;">
+                        <button id="wellnessResetBtn" onclick="resetWellnessToTeam()" style="display:none; position:absolute; top:16px; right:16px; font-size:0.75rem; font-weight:700; color:var(--primary); cursor:pointer; background:var(--primary-dim); border:1px solid transparent; padding:4px 8px; border-radius:6px; font-family:inherit; transition:opacity 0.2s;">
+                            ↺ Team Stats
+                        </button>
+                        <h2 id="wellnessTitle">Team Wellness Index</h2>
+                        <p style="color: var(--text-dim); margin-bottom: 32px; text-align:center;" id="wellnessSubtitle">Average focus density index</p>
+                        <div class="wellness-radial-box">
+                            <div style="position:relative; display:flex; align-items:center; justify-content:center;">
+                                <svg class="radial-svg">
+                                    <circle class="radial-bg" cx="60" cy="60" r="50"></circle>
+                                    <circle class="radial-fill" id="wellRadialCircle" cx="60" cy="60" r="50" stroke-dasharray="314.15" stroke-dashoffset="94.24"></circle>
+                                </svg>
+                                <span class="wellness-percentage" id="wellFocusPct">70%</span>
+                            </div>
+                            <div>
+                                <strong style="font-size: 1.1rem; display:block; margin-bottom:6px;" id="wellName">Entire Team</strong>
+                                <span class="status-pill active" id="wellStatus"><span class="status-dot"></span>ACTIVE</span>
+                            </div>
+                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px; width:100%; border-top:1px solid var(--border); padding-top:20px;">
+                                <div>
+                                    <span style="font-size:0.75rem; color:var(--text-dim); display:block; margin-bottom:4px;">Clocked In</span>
+                                    <strong style="font-size:0.95rem;" id="wellClockIn">08:25 AM</strong>
+                                </div>
+                                <div>
+                                    <span style="font-size:0.75rem; color:var(--text-dim); display:block; margin-bottom:4px;">Active Rate</span>
+                                    <strong style="font-size:0.95rem;" id="wellActivityPct">18.5%</strong>
+                                </div>
+                            </div>
+                            <div class="user-avatar" id="wellAvatar" style="background:linear-gradient(135deg, var(--primary), var(--secondary)); color:white; width:48px; height:48px; font-size:1.2rem;">T</div>
+                        </div>
+                    </div>
+
+                    <!-- Company-Wide Application Analytics -->
+                    <div class="card" id="companyAppAnalyticsCard" style="display:flex; flex-direction:column; gap:16px;">
+                        <h2>Company-Wide App Analytics</h2>
+                        <p style="color: var(--text-dim); margin:0; font-size:0.85rem;">Top software tools utilized across the entire organization today.</p>
+                        <div id="companyAppUsageList" style="display:flex; flex-direction:column; gap:12px; margin-top:8px;">
+                            <!-- Populated dynamically -->
+                        </div>
+                    </div>
+
+                    <!-- Focus & App Audit Panel -->
+                    <div class="card" id="employeeAuditCard" style="display:none; flex-direction:column; gap:20px;">
+                        <h2>Focus & App Audit</h2>
+                        <div id="auditEmployeeInfo" style="display:flex; align-items:center; gap:12px; border-bottom:1px solid var(--border); padding-bottom:16px;">
+                            <div class="user-avatar" id="auditAvatar" style="background:var(--primary-dim); color:var(--primary); font-size:1.1rem; font-weight:700; width:40px; height:40px;">U</div>
+                            <div>
+                                <strong id="auditName" style="font-size:1rem; display:block;">Employee Name</strong>
+                                <span id="auditEmail" style="font-size:0.8rem; color:var(--text-dim);">employee@domain.com</span>
+                            </div>
+                        </div>
+                        <div>
+                            <h3 style="font-size:0.9rem; font-weight:700; margin:0 0 12px 0; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.05em;">Top Application Usage</h3>
+                            <div id="auditAppUsageList" style="display:flex; flex-direction:column; gap:12px;">
+                                <!-- Populated dynamically -->
+                            </div>
+                        </div>
+                        <div style="border-top:1px solid var(--border); padding-top:16px;">
+                            <h3 style="font-size:0.9rem; font-weight:700; margin:0 0 12px 0; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.05em;">Policy Diagnostics</h3>
+                            <div style="display:flex; flex-direction:column; gap:10px;">
+                                <div style="display:flex; justify-content:space-between; font-size:0.85rem;">
+                                    <span>Focus Streak Warning:</span>
+                                    <span id="diagStreak" style="font-weight:700;">Normal</span>
+                                </div>
+                                <div style="display:flex; justify-content:space-between; font-size:0.85rem;">
+                                    <span>Overtime Status:</span>
+                                    <span id="diagOvertime" style="font-weight:700;">Normal</span>
+                                </div>
+                                <div style="display:flex; justify-content:space-between; font-size:0.85rem;">
+                                    <span>Lock Policies:</span>
+                                    <span id="diagLockOverride" style="font-weight:700;">Enforced</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. POLICIES VIEW -->
+        <div id="policiesView" class="view-pane">
+            <div class="card" style="max-width: 600px;">
+                <h2>Remote Enterprise Policies</h2>
+                <p style="color: var(--text-dim); margin-bottom: 24px;">Configure remote settings synced dynamically by tracking clients.</p>
+                <form id="policyForm">
+                    <div class="form-group">
+                        <label>Mandatory Break Interval (minutes)</label>
+                        <input type="number" id="breakInterval" min="10" max="180" value="30">
+                    </div>
+                    <div class="form-group" style="flex-direction:row; align-items:center; justify-content:space-between;">
+                        <label>Enforce Screen Lock during Breaks</label>
+                        <input type="checkbox" id="enforceLock" style="width:20px; height:20px;" checked>
+                    </div>
+                    <div style="border-top: 1px solid var(--border); padding-top: 18px; margin-top: 8px; margin-bottom: 16px;">
+                        <h3 style="margin: 0 0 6px 0; font-size: 0.95rem; font-weight: 700; color: var(--text);">Scheduled Working Hours</h3>
+                        <p style="color: var(--text-dim); font-size: 0.82rem; margin: 0 0 16px 0;">Set the official work window. This is used to calculate overtime across all employee reports.</p>
+                        <div style="display: flex; gap: 16px;">
+                            <div class="form-group" style="flex: 1; margin-bottom: 0;">
+                                <label style="font-size: 0.8rem;">Shift Start Time</label>
+                                <input type="time" id="activeHoursStart" value="09:00" style="padding: 10px 12px; font-size: 0.9rem;">
+                            </div>
+                            <div class="form-group" style="flex: 1; margin-bottom: 0;">
+                                <label style="font-size: 0.8rem;">Shift End Time</label>
+                                <input type="time" id="activeHoursEnd" value="18:00" style="padding: 10px 12px; font-size: 0.9rem;">
+                            </div>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn" style="width:100%;">Deploy Remotely to Devices</button>
+                </form>
+                <div style="border-top: 1px solid var(--border); padding-top: 24px; margin-top: 24px;">
+                    <h3 style="margin-top:0; font-size:1.1rem; font-weight:700;">Global Force Override</h3>
+                    <p style="color:var(--text-dim); font-size:0.85rem; margin-bottom:16px; line-height:1.4;">Reset all individual employee policy overrides. This forces all devices on this workspace to strictly inherit the baseline configuration above.</p>
+                    <button type="button" onclick="handleForceGlobalPolicy()" style="background:rgba(239,68,68,0.08); color:var(--danger); border:1px solid rgba(239,68,68,0.15); padding:12px 18px; font-size:0.85rem; border-radius:8px; cursor:pointer; font-weight:700; width:100%; transition:all 0.2s; font-family:inherit;">Force Global Policy on All Devices</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. SAML & BRANDING VIEW -->
+        <div id="samlView" class="view-pane">
+            <div class="card" style="max-width: 600px;">
+                <h2>SAML SSO & Custom Branding</h2>
+                <p style="color: var(--text-dim); margin-bottom: 24px;">Configure corporate identity integration and custom company brand assets.</p>
+                <form id="samlForm">
+                    <div class="form-group">
+                        <label>Company Name</label>
+                        <input type="text" id="companyName" placeholder="Acme Corp" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Company Domain</label>
+                        <input type="text" id="companyDomain" placeholder="company.com" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Company Logo Upload</label>
+                        <div style="display: flex; gap: 12px; align-items: center; margin-top: 6px;">
+                            <input type="file" id="logoFile" accept="image/*" onchange="handleLogoUpload(this)" style="display: none;">
+                            <button type="button" onclick="document.getElementById('logoFile').click()" style="background: var(--surface); border: 1px solid var(--border); color: var(--text); padding: 8px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; font-family: inherit; font-size: 0.85rem;">Choose Logo</button>
+                            <span id="logoFileName" style="font-size: 0.8rem; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">No file chosen</span>
+                        </div>
+                        <input type="hidden" id="logoUrl">
+                    </div>
+                    <div class="form-group" style="flex-direction:row; align-items:center; justify-content:space-between; margin-bottom: 24px;">
+                        <label>Enable Corporate SAML Single Sign-On</label>
+                        <input type="checkbox" id="samlEnabled" style="width:20px; height:20px;">
+                    </div>
+                    <div class="form-group">
+                        <label>SAML Identity Provider Issuer URI</label>
+                        <input type="text" id="samlIssuer" placeholder="urn:enterprise:idp">
+                    </div>
+                    <div class="form-group">
+                        <label>SAML Identity Provider Entry Point (SSO URL)</label>
+                        <input type="text" id="samlEntryPoint" placeholder="https://sso.company.com/idp">
+                    </div>
+                    <div class="form-group">
+                        <label>SAML X.509 Certificate (PEM Format)</label>
+                        <textarea id="samlCert" rows="4" placeholder="-----BEGIN CERTIFICATE-----
+...
+-----END CERTIFICATE-----"></textarea>
+                    </div>
+                    <div style="border-top: 1px solid var(--border); padding-top: 24px; margin-top: 24px; margin-bottom: 24px;">
+                        <h3 style="margin-top:0; font-size:1.1rem; font-weight:700;">Geofencing & Office Location Settings</h3>
+                        <div class="form-group">
+                            <label>Office WiFi SSID</label>
+                            <input type="text" id="officeWifiSsid" placeholder="e.g. Office-HQ-5G">
+                        </div>
+                        <div class="form-group">
+                            <label>Office Latitude</label>
+                            <input type="number" step="any" id="officeLatitude" placeholder="e.g. 37.7749">
+                        </div>
+                        <div class="form-group">
+                            <label>Office Longitude</label>
+                            <input type="number" step="any" id="officeLongitude" placeholder="e.g. -122.4194">
+                        </div>
+                        <div class="form-group">
+                            <label>Geofence Radius (meters)</label>
+                            <input type="number" id="officeGeofenceRadius" placeholder="e.g. 200" min="10" max="5000">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn" style="width:100%;">Save Config & Update Clients</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- 4. EMPLOYEES VIEW -->
+        <div id="usersView" class="view-pane">
+            <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:24px;">
+                    <div>
+                        <h2>Employee Directory & Management</h2>
+                        <p style="color: var(--text-dim); margin: 4px 0 0 0; font-size:0.85rem;">Add corporate accounts and monitor live connection nodes.</p>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:12px;">
+                        <input type="text" id="directorySearchInput" placeholder="🔍 Search directory..." style="background:var(--surface); border:1px solid var(--border); color:var(--text); padding:8px 12px; border-radius:8px; font-size:0.85rem; width:180px; font-family:inherit; outline:none; transition:all 0.2s;">
+                        <button onclick="openAddUserModal()" style="background:var(--primary); color:white; padding:10px 18px; font-size:0.85rem; border-radius:8px; cursor:pointer; font-weight:700; border:none; display:flex; align-items:center; gap:6px; transition:opacity 0.2s;">
+                            <span>+</span> Add Account
+                        </button>
+                    </div>
+                </div>
+                <table style="width:100%; border-collapse:collapse;" id="employeeAdminTable">
+                    <thead>
+                        <tr style="border-bottom:2px solid var(--border); text-align:left;">
+                            <th style="padding:12px;">Employee</th>
+                            <th style="padding:12px;">Official ID</th>
+                            <th style="padding:12px;">Connection</th>
+                            <th style="padding:12px;">Clock In</th>
+                            <th style="padding:12px;">Daily Work</th>
+                            <th style="padding:12px; text-align:right;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Population dynamically -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 5. ADMIN PROFILE VIEW -->
+        <div id="profileView" class="view-pane">
+            <div class="card" style="max-width: 600px;">
+                <h2>Admin Personal Profile</h2>
+                <p style="color: var(--text-dim); margin-bottom: 24px;">Manage your personal login credentials and administrative profile photo.</p>
+                <div id="profileSuccess" style="display:none; background:var(--secondary-dim); color:var(--secondary); border:1px solid rgba(16,185,129,0.2); padding:12px; border-radius:8px; margin-bottom:20px; font-weight:600; font-size:0.9rem;">Profile settings updated successfully!</div>
+                <div id="profileError" style="display:none; background:rgba(239,68,68,0.1); color:var(--danger); border:1px solid rgba(239,68,68,0.2); padding:12px; border-radius:8px; margin-bottom:20px; font-weight:600; font-size:0.9rem;"></div>
+                <form id="profileForm" onsubmit="handleProfileSubmit(event)">
+                    <div style="display:flex; align-items:center; gap:20px; margin-bottom:24px;">
+                        <img id="profileAvatarPreview" style="width: 64px; height: 64px; border-radius: 50%; object-fit: cover; background: var(--border); border: 3px solid var(--primary);" src="" onerror="handleAvatarError(this)">
+                        <div>
+                            <strong style="font-size:1.1rem; display:block; color:var(--text);" id="profilePreviewName">Admin</strong>
+                            <span style="font-size:0.85rem; color:var(--text-dim);" id="profilePreviewEmail">admin@company.com</span>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Full Name</label>
+                        <input type="text" id="profileName" placeholder="Oozee Admin" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Email Address</label>
+                        <input type="email" id="profileEmail" placeholder="admin@company.com" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Profile Photo Upload</label>
+                        <div style="display: flex; gap: 12px; align-items: center; margin-top: 6px;">
+                            <input type="file" id="profilePhotoFile" accept="image/*" onchange="handleProfilePhotoUpload(this)" style="display: none;">
+                            <button type="button" onclick="document.getElementById('profilePhotoFile').click()" style="background: var(--surface); border: 1px solid var(--border); color: var(--text); padding: 8px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; font-family: inherit; font-size: 0.85rem;">Choose Image</button>
+                            <span id="profileFileName" style="font-size: 0.8rem; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">No file chosen</span>
+                        </div>
+                        <input type="hidden" id="profileAvatarUrl">
+                    </div>
+                    <div class="form-group">
+                        <label>New Password</label>
+                        <input type="password" id="profilePassword" placeholder="Leave blank to retain current password">
+                    </div>
+                    <button type="submit" class="btn" style="width:100%; margin-top:12px; font-family:inherit;">Save Profile Changes</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Add/Edit User Modal Overlay -->
+        <div id="userModal" class="login-overlay" style="display:none; z-index:100;">
+            <div class="login-card" style="max-width: 450px; text-align: left;">
+                <h2 id="userModalTitle" style="text-align: center; margin-bottom: 6px;">Add New Corporate Account</h2>
+                <p id="userModalSubtitle" style="text-align: center; color: var(--text-dim); margin-bottom: 24px;">Create a credentialed employee account for this workspace.</p>
+                <div id="userModalError" class="login-error" style="display:none; background:rgba(239,68,68,0.1); color:var(--danger); border:1px solid rgba(239,68,68,0.2); padding:10px; border-radius:8px; margin-bottom:16px; font-weight:600; font-size:0.85rem;"></div>
+                <form id="userForm" onsubmit="handleUserSubmit(event)">
+                    <input type="hidden" id="modalUserId">
+                    <div style="display:flex; align-items:center; gap:16px; margin-bottom:16px;">
+                        <img id="modalUserAvatarPreview" style="width: 48px; height: 48px; border-radius: 50%; object-fit: cover; background: var(--border); border: 2px solid var(--primary);" src="" onerror="handleAvatarError(this)">
+                        <div class="form-group" style="margin: 0; flex: 1;">
+                            <label>Profile Photo</label>
+                            <div style="display: flex; gap: 12px; align-items: center; margin-top: 4px;">
+                                <input type="file" id="modalUserPhotoFile" accept="image/*" onchange="handleModalUserPhotoUpload(this)" style="display: none;">
+                                <button type="button" onclick="document.getElementById('modalUserPhotoFile').click()" style="background: var(--surface); border: 1px solid var(--border); color: var(--text); padding: 8px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; font-family: inherit; font-size: 0.85rem;">Choose Image</button>
+                                <span id="modalUserPhotoFileName" style="font-size: 0.8rem; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">No file chosen</span>
+                            </div>
+                            <input type="hidden" id="modalUserAvatarUrl">
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 16px;">
+                        <label>Employee Name</label>
+                        <input type="text" id="modalUserName" placeholder="Danish Client" required style="margin-top: 6px;">
+                    </div>
+                    <div class="form-group" style="margin-bottom: 16px;">
+                        <label>Corporate Email</label>
+                        <input type="email" id="modalUserEmail" placeholder="employee@company.com" required style="margin-top: 6px;">
+                    </div>
+                    <div class="form-group" style="margin-bottom: 20px;">
+                        <label>Password</label>
+                        <input type="password" id="modalUserPassword" placeholder="••••••••" style="margin-top: 6px;">
+                        <small id="passwordHelpText" style="color:var(--text-dim); font-size:0.75rem; display:block; margin-top:4px;"></small>
+                    </div>
+                    
+                    <div style="border-top: 1px solid var(--border); padding-top: 16px; margin-top: 16px; margin-bottom: 16px;">
+                        <span style="font-weight: 700; font-size: 0.85rem; color: var(--text-dim); display: block; margin-bottom: 12px;">Individual Policy Overrides</span>
+                        <div class="form-group" style="flex-direction: row; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+                            <label style="font-size: 0.85rem; font-weight: 600;">Custom Break Interval (mins)</label>
+                            <input type="checkbox" id="userCustomBreak" onchange="toggleUserBreakInput()" style="width: 18px; height: 18px; margin: 0;">
+                        </div>
+                        <input type="number" id="modalUserBreak" min="10" max="180" placeholder="Using Global Policy setting" disabled style="margin-top: 4px; margin-bottom: 16px;">
+                        
+                        <div class="form-group" style="flex-direction: row; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+                            <label style="font-size: 0.85rem; font-weight: 600;">Custom Screen Lock</label>
+                            <input type="checkbox" id="userCustomLock" onchange="toggleUserLockInput()" style="width: 18px; height: 18px; margin: 0;">
+                        </div>
+                        <select id="modalUserLock" disabled style="margin-top: 4px; width: 100%;">
+                            <option value="1">Enforced</option>
+                            <option value="0">Disabled</option>
+                        </select>
+                    </div>
+                    <div style="display: flex; gap: 12px; margin-top: 24px;">
+                        <button type="button" onclick="closeUserModal()" style="flex: 1; background: var(--surface); border: 1px solid var(--border); color: var(--text); padding: 12px; border-radius: 8px; font-weight:700; cursor:pointer; border-style:solid;">Cancel</button>
+                        <button type="submit" class="btn" style="flex: 1; padding: 12px; border-radius: 8px;">Save Account</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+
+        // Theme logic
+        function loadAdminTheme() {
+            const savedTheme = localStorage.getItem('admin_theme') || 'light';
+            document.body.setAttribute('data-theme', savedTheme);
+            const icon = document.getElementById('themeToggleIcon');
+            if (icon) icon.textContent = savedTheme === 'dark' ? '🌙' : '☀️';
+        }
+        function toggleAdminTheme() {
+            const currentTheme = document.body.getAttribute('data-theme') || 'dark';
+            const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+            document.body.setAttribute('data-theme', newTheme);
+            localStorage.setItem('admin_theme', newTheme);
+            const icon = document.getElementById('themeToggleIcon');
+            if (icon) icon.textContent = newTheme === 'dark' ? '🌙' : '☀️';
+        }
+        loadAdminTheme();
+
+        // Navigation logic
+        document.querySelectorAll('.nav-item').forEach(item => {
+            item.addEventListener('click', () => {
+                document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+                document.querySelectorAll('.view-pane').forEach(v => v.classList.remove('active'));
+
+                item.classList.add('active');
+                document.getElementById(item.getAttribute('data-target')).classList.add('active');
+            });
+        });
+
+        // Tooltip logic
+        const tooltip = document.getElementById('timelineTooltip');
+        function showTooltip(e, text) {
+            tooltip.textContent = text;
+            tooltip.style.display = 'block';
+            tooltip.style.left = (e.pageX + 15) + 'px';
+            tooltip.style.top = (e.pageY + 15) + 'px';
+        }
+        function hideTooltip() {
+            tooltip.style.display = 'none';
+        }
+
+        let currentTenantId = 1;
+        let selectedTenantData = null;
+        let isSamlEnabled = false;
+        let samlSsoUrl = null;
+
+        // Check authentication state
+        function checkAdminAuth() {
+            const token = sessionStorage.getItem('admin_token');
+            const adminName = sessionStorage.getItem('admin_name');
+            const adminRole = sessionStorage.getItem('admin_role');
+
+            if (!token) {
+                document.getElementById('adminLoginOverlay').style.display = 'flex';
+                document.querySelector('.sidebar').style.display = 'none';
+                document.querySelector('.main-container').style.display = 'none';
+                return false;
+            }
+
+            document.getElementById('adminLoginOverlay').style.display = 'none';
+            document.querySelector('.sidebar').style.display = 'flex';
+            document.querySelector('.main-container').style.display = 'flex';
+            document.getElementById('sidebarAdminName').textContent = adminName || 'Admin';
+            document.getElementById('sidebarAdminRole').textContent = adminRole === 'superadmin' ? 'Super Admin' : 'Company Admin';
+            
+            return true;
+        }
+
+        async function handleAdminLogin() {
+            const email = document.getElementById('adminEmail').value.trim();
+            const loginError = document.getElementById('adminLoginError');
+            const loginBtn = document.getElementById('adminLoginBtn');
+
+            if (!email) {
+                loginError.textContent = 'Please enter your email address';
+                loginError.style.display = 'block';
+                return;
+            }
+
+            if (isSamlEnabled && samlSsoUrl) {
+                loginBtn.disabled = true;
+                loginBtn.textContent = 'Redirecting to Corporate SSO...';
+                loginError.style.display = 'none';
+
+                const onSsoMessage = async function(event) {
+                    if (event.data && event.data.samlToken) {
+                        window.removeEventListener('message', onSsoMessage);
+                        sessionStorage.setItem('admin_token', event.data.samlToken);
+                        try {
+                            const payload = JSON.parse(atob(event.data.samlToken));
+                            sessionStorage.setItem('admin_name', payload.email ? payload.email.split('@')[0] : 'Admin');
+                            sessionStorage.setItem('admin_role', payload.role || 'admin');
+                        } catch (e) {
+                            sessionStorage.setItem('admin_name', 'Admin');
+                            sessionStorage.setItem('admin_role', 'admin');
+                        }
+
+                        loginBtn.disabled = false;
+                        loginBtn.textContent = 'Sign In with Corporate SSO';
+
+                        if (checkAdminAuth()) {
+                            await fetchTenants();
+                        }
+                    }
+                };
+                window.addEventListener('message', onSsoMessage);
+                window.open(samlSsoUrl, 'Corporate SSO Sign-in', 'width=500,height=600');
+                
+                setTimeout(() => {
+                    if (loginBtn.disabled && loginBtn.textContent.includes('Redirecting')) {
+                        loginBtn.disabled = false;
+                        loginBtn.textContent = 'Sign In with Corporate SSO';
+                    }
+                }, 10000);
+                return;
+            }
+
+            const password = document.getElementById('adminPassword').value.trim();
+            if (!password) {
+                loginError.textContent = 'Please enter your password';
+                loginError.style.display = 'block';
+                return;
+            }
+
+            loginBtn.disabled = true;
+            loginBtn.textContent = 'Verifying credentials...';
+            loginError.style.display = 'none';
+
+            try {
+                const res = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+
+                const data = await res.json();
+                if (res.ok) {
+                    if (data.user.role !== 'admin' && data.user.role !== 'superadmin') {
+                        loginError.textContent = 'Access denied. Account is not an administrator.';
+                        loginError.style.display = 'block';
+                    } else {
+                        sessionStorage.setItem('admin_token', data.token);
+                        sessionStorage.setItem('admin_name', data.user.name);
+                        sessionStorage.setItem('admin_role', data.user.role);
+                        
+                        document.getElementById('adminEmail').value = '';
+                        document.getElementById('adminPassword').value = '';
+                        
+                        if (checkAdminAuth()) {
+                            await fetchTenants();
+                        }
+                    }
+                } else {
+                    loginError.textContent = data.error || 'Invalid credentials';
+                    loginError.style.display = 'block';
+                }
+            } catch (err) {
+                loginError.textContent = 'Server connection failed: ' + err.message;
+                loginError.style.display = 'block';
+            } finally {
+                loginBtn.disabled = false;
+                loginBtn.textContent = 'Sign In as Admin';
+            }
+        }
+
+        function handleAdminLogout() {
+            sessionStorage.removeItem('admin_token');
+            sessionStorage.removeItem('admin_name');
+            sessionStorage.removeItem('admin_role');
+            checkAdminAuth();
+        }
+
+        // Shared Admin Profile Population
+        function populateAdminProfile(admin) {
+            if (!admin) return;
+            document.getElementById('sidebarAdminName').textContent = admin.name || 'Admin';
+            document.getElementById('sidebarAdminAvatar').src = admin.avatar_url || '';
+            
+            document.getElementById('profilePreviewName').textContent = admin.name || 'Admin';
+            document.getElementById('profilePreviewEmail').textContent = admin.email || '';
+            
+            if (document.activeElement !== document.getElementById('profileName')) {
+                document.getElementById('profileName').value = admin.name || '';
+            }
+            if (document.activeElement !== document.getElementById('profileEmail')) {
+                document.getElementById('profileEmail').value = admin.email || '';
+            }
+            document.getElementById('profileAvatarUrl').value = admin.avatar_url || '';
+            document.getElementById('profileAvatarPreview').src = admin.avatar_url || '';
+            if (admin.avatar_url) {
+                document.getElementById('profileFileName').textContent = 'Avatar Image Uploaded';
+            } else {
+                document.getElementById('profileFileName').textContent = 'No file chosen';
+            }
+        }
+
+        // Fetch Tenants list and load first
+        async function fetchTenants() {
+            if (!checkAdminAuth()) return;
+            const token = sessionStorage.getItem('admin_token');
+            try {
+                const res = await fetch('/api/admin/metrics', {
+                    headers: { 'Authorization': token }
+                });
+                if (res.status === 401) {
+                    handleAdminLogout();
+                    return;
+                }
+                const data = await res.json();
+                
+                // Populate Tenant Select
+                const select = document.getElementById('tenantSelect');
+                select.innerHTML = '';
+                data.tenants.forEach(t => {
+                    const opt = document.createElement('option');
+                    opt.value = t.id;
+                    opt.textContent = t.name;
+                    select.appendChild(opt);
+                });
+
+                // Show/hide tenant selector group based on role
+                const selectorGroup = document.querySelector('.tenant-selector-group');
+                if (data.role === 'superadmin') {
+                    selectorGroup.style.display = 'flex';
+                } else {
+                    selectorGroup.style.display = 'none';
+                }
+
+                currentTenantId = data.tenant.id;
+                select.value = currentTenantId;
+                
+                // Populate Admin profile details on load!
+                populateAdminProfile(data.admin);
+                
+                await renderMetrics(data);
+            } catch (err) {
+                console.error('Failed to load tenants list:', err);
+            }
+        }
+
+        async function loadTenantMetrics() {
+            if (!checkAdminAuth()) return;
+            const token = sessionStorage.getItem('admin_token');
+            const select = document.getElementById('tenantSelect');
+            const queryParam = select && select.value ? '?tenant_id=' + select.value : '';
+
+            try {
+                const res = await fetch('/api/admin/metrics' + queryParam, {
+                    headers: { 'Authorization': token }
+                });
+                if (res.status === 401) {
+                    handleAdminLogout();
+                    return;
+                }
+                const data = await res.json();
+                currentTenantId = data.tenant.id;
+                
+                // Populate Admin Profile Settings & Sidebar Avatar
+                populateAdminProfile(data.admin);
+                
+                await renderMetrics(data);
+            } catch (err) {
+                console.error('Failed to load metrics:', err);
+            }
+        }
+
+        async function renderMetrics(data) {
+            selectedTenantData = data;
+
+            // 1. Update branding headers
+            document.getElementById('headerTenantName').textContent = data.tenant.name;
+            document.getElementById('headerTenantDomain').textContent = 'Official domain: @' + data.tenant.domain;
+            
+            const sidebarLogo = document.getElementById('sidebarLogoLetter');
+            sidebarLogo.textContent = data.tenant.name.slice(0, 1).toUpperCase();
+            
+            if (data.tenant.logo_url) {
+                sidebarLogo.style.backgroundImage = "url('" + data.tenant.logo_url + "')";
+                sidebarLogo.style.backgroundSize = 'cover';
+                sidebarLogo.textContent = '';
+            } else {
+                sidebarLogo.style.backgroundImage = 'none';
+                sidebarLogo.style.background = 'linear-gradient(135deg, var(--primary), var(--secondary))';
+            }
+
+            // 2. Populate SAML settings
+            document.getElementById('companyName').value = data.tenant.name;
+            document.getElementById('companyDomain').value = data.tenant.domain;
+            document.getElementById('logoUrl').value = data.tenant.logo_url || '';
+            if (data.tenant.logo_url) {
+                document.getElementById('logoFileName').textContent = 'Branding Logo Uploaded';
+            } else {
+                document.getElementById('logoFileName').textContent = 'No file chosen';
+            }
+            document.getElementById('samlEnabled').checked = data.tenant.saml_enabled === 1;
+            document.getElementById('samlIssuer').value = data.tenant.saml_issuer || '';
+            document.getElementById('samlEntryPoint').value = data.tenant.saml_entry_point || '';
+            document.getElementById('samlCert').value = data.tenant.saml_cert || '';
+            document.getElementById('officeWifiSsid').value = data.tenant.office_wifi_ssid || '';
+            document.getElementById('officeLatitude').value = (data.tenant.office_latitude !== null && data.tenant.office_latitude !== undefined) ? data.tenant.office_latitude : '';
+            document.getElementById('officeLongitude').value = (data.tenant.office_longitude !== null && data.tenant.office_longitude !== undefined) ? data.tenant.office_longitude : '';
+            document.getElementById('officeGeofenceRadius').value = (data.tenant.office_geofence_radius !== null && data.tenant.office_geofence_radius !== undefined) ? data.tenant.office_geofence_radius : '';
+
+            // 3. Populate Policies form
+            if (data.policy) {
+                document.getElementById('breakInterval').value = data.policy.break_interval_minutes;
+                document.getElementById('enforceLock').checked = data.policy.enforce_screen_lock === 1;
+                document.getElementById('activeHoursStart').value = data.policy.active_hours_start || '09:00';
+                document.getElementById('activeHoursEnd').value = data.policy.active_hours_end || '18:00';
+            }
+
+            // 4. Update Telemetry Cards
+            const empCount = data.employees.length;
+            document.getElementById('telOnline').textContent = data.employees.filter(e => e.status === 'active').length;
+            document.getElementById('telAttended').textContent = empCount;
+            document.getElementById('telIdle').textContent = data.employees.filter(e => e.status === 'away').length;
+            document.getElementById('telLeave').textContent = data.employees.filter(e => e.status === 'break').length;
+
+            // 5. Update Wellness widget to Team statistics by default & Render Company App Analytics
+            resetWellnessToTeam();
+            renderCompanyAppAnalytics(data);
+
+            // 6. Populate Timeline Rows
+            const timelineList = document.getElementById('timelineContainerList');
+            timelineList.innerHTML = '';
+            if (empCount === 0) {
+                timelineList.innerHTML = '<p style="color:var(--text-dim); text-align:center;">No employee tracking logs synced yet.</p>';
+            } else {
+                data.employees.forEach(emp => {
+                    const tr = document.createElement('div');
+                    tr.className = 'timeline-row-item';
+                    tr.setAttribute('data-user-id', emp.id);
+                    tr.style.cursor = 'pointer';
+                    tr.onclick = () => selectEmployee(emp.id);
+                    
+                    const statusClass = emp.status === 'active' ? 'active' : (emp.status === 'idle' ? 'idle' : 'offline');
+                    const statusLabel = emp.status.toUpperCase();
+                    const initial = emp.name.slice(0,1).toUpperCase();
+                    const userProfile = '<div class="timeline-user-profile">' +
+                        '<div class="user-avatar" style="background:#e0f2fe; color:var(--accent); font-size:0.8rem; font-weight:700;">' + initial + '</div>' +
+                        '<div>' +
+                            '<strong style="font-size:0.85rem; display:block; max-width:80px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + emp.name + '</strong>' +
+                            '<span class="status-pill ' + statusClass + '" style="font-size:0.65rem; padding: 2px 6px; margin-top: 4px; gap: 4px;"><span class="status-dot" style="width: 5px; height: 5px;"></span>' + statusLabel + '</span>' +
+                        '</div>' +
+                    '</div>';
+                    
+                    let timelineBar = '<div class="timeline-bar">';
+                    if (emp.timelineSegments && emp.timelineSegments.length > 0) {
+                        emp.timelineSegments.forEach(seg => {
+                            timelineBar += '<div class="timeline-segment ' + seg.type + '" style="width: ' + seg.width + '%;"' +
+                                ' data-title="' + seg.title.replace(/"/g, '&quot;') + '"' +
+                                ' onmouseenter="showTooltip(event, this.dataset.title)"' +
+                                ' onmouseleave="hideTooltip()"' +
+                                '></div>';
+                        });
+                    } else {
+                        timelineBar += '<div class="timeline-segment other" style="width: 100%;"' +
+                            ' data-title="No activity logged today"' +
+                            ' onmouseenter="showTooltip(event, this.dataset.title)"' +
+                            ' onmouseleave="hideTooltip()"' +
+                            '></div>';
+                    }
+                    timelineBar += '</div>';
+                    
+                    tr.innerHTML = userProfile + timelineBar;
+                    timelineList.appendChild(tr);
+                });
+            }
+
+            // 7. Update Employee List Table
+            const tableBody = document.querySelector('#employeeAdminTable tbody');
+            tableBody.innerHTML = '';
+            window.currentEmployeesList = data.employees;
+            if (empCount === 0) {
+                tableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px; color:var(--text-dim);">No employee accounts registered.</td></tr>';
+            } else {
+                data.employees.forEach((emp, index) => {
+                    const row = document.createElement('tr');
+                    row.style.borderBottom = '1px solid var(--border)';
+                    row.style.cursor = 'pointer';
+                    row.onclick = (e) => {
+                        if (e.target.tagName === 'BUTTON') return;
+                        selectEmployee(emp.id);
+                    };
+                    
+                    const statusClass = emp.status === 'active' ? 'active' : (emp.status === 'idle' ? 'idle' : 'offline');
+                    const statusHtml = '<span class="status-pill ' + statusClass + '"><span class="status-dot"></span>' + emp.status.toUpperCase() + '</span>';
+                    
+                    const hasOverride = emp.break_interval_override !== null || emp.enforce_screen_lock_override !== null;
+                    const overrideBadge = hasOverride ? ' <span style="font-size:0.65rem; font-weight:700; padding:2px 6px; border-radius:4px; background:var(--primary-dim); color:var(--primary); margin-left:6px; vertical-align:middle; text-transform:uppercase;">Override</span>' : '';
+                    
+                    const avatarHtml = '<div style="display:flex; align-items:center; gap:10px;">' +
+                        '<img src="' + (emp.avatar_url || '') + '" onerror="handleAvatarError(this)" style="width:28px; height:28px; border-radius:50%; object-fit:cover; background:var(--border); border:1px solid var(--border);">' +
+                        '<span style="font-weight:700; color:var(--text);">' + emp.name + overrideBadge + '</span>' +
+                        '</div>';
+
+                    row.innerHTML = '<td style="padding:12px;">' + avatarHtml + '</td>' +
+                        '<td style="padding:12px; color:var(--text-dim); font-size:0.9rem;">' + emp.email + '</td>' +
+                        '<td style="padding:12px;">' + statusHtml + '</td>' +
+                        '<td style="padding:12px; font-weight:600;">' + (emp.clockIn || '09:00 AM') + '</td>' +
+                        '<td style="padding:12px; font-weight:700;">' + emp.totalWorkHours + ' hrs</td>' +
+                        '<td style="padding:12px; text-align:right; white-space:nowrap;">' +
+                            '<button onclick="openEditUserModal(' + index + ')" style="background:var(--primary-dim); color:var(--primary); padding:6px 12px; font-size:0.75rem; border-radius:6px; cursor:pointer; margin-right:8px; border:1px solid transparent; font-weight:600; font-family:inherit;">Edit</button>' +
+                            '<button onclick="handleDeleteUser(' + emp.id + ')" style="background:rgba(239,68,68,0.08); color:var(--danger); padding:6px 12px; font-size:0.75rem; border-radius:6px; cursor:pointer; border:1px solid transparent; font-weight:600; font-family:inherit;">Delete</button>' +
+                        '</td>';
+                    tableBody.appendChild(row);
+                });
+            }
+
+            // 8. Update Overtime banner dynamically
+            const scheduledHrs = data.scheduledHours || 8.0;
+            const overtimeBanner = document.querySelector('.alert-banner');
+            if (empCount > 0) {
+                const empsSorted = [...data.employees].sort((a, b) => parseFloat(b.totalWorkHours) - parseFloat(a.totalWorkHours));
+                const topEmp = empsSorted[0];
+                const topHours = parseFloat(topEmp.totalWorkHours);
+                if (topHours > scheduledHrs) {
+                    const extraHrs = topHours - scheduledHrs;
+                    const extraHrsInt = Math.floor(extraHrs);
+                    const extraMins = Math.round((extraHrs - extraHrsInt) * 60);
+                    const extraStr = (extraHrsInt > 0 ? extraHrsInt + 'h ' : '') + extraMins + 'm';
+                    document.getElementById('overtimeAlertText').textContent = topEmp.name + ' recorded the highest overtime ' + extraStr + ' beyond scheduled working hours (' + scheduledHrs.toFixed(1) + 'h/day).';
+                    overtimeBanner.style.display = 'flex';
+                } else {
+                    overtimeBanner.style.display = 'none';
+                }
+            } else {
+                overtimeBanner.style.display = 'none';
+            }
+        }
+
+        // Form Submit: Save SAML Settings
+        document.getElementById('samlForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const payload = {
+                tenant_id: currentTenantId,
+                company_name: document.getElementById('companyName').value.trim(),
+                company_domain: document.getElementById('companyDomain').value.trim(),
+                logo_url: document.getElementById('logoUrl').value.trim(),
+                saml_enabled: document.getElementById('samlEnabled').checked,
+                saml_entry_point: document.getElementById('samlEntryPoint').value.trim(),
+                saml_issuer: document.getElementById('samlIssuer').value.trim(),
+                saml_cert: document.getElementById('samlCert').value.trim()
+            };
+
+            const brandingPayload = {
+                tenant_id: currentTenantId,
+                office_wifi_ssid: document.getElementById('officeWifiSsid').value.trim(),
+                office_latitude: document.getElementById('officeLatitude').value ? parseFloat(document.getElementById('officeLatitude').value) : null,
+                office_longitude: document.getElementById('officeLongitude').value ? parseFloat(document.getElementById('officeLongitude').value) : null,
+                office_geofence_radius: document.getElementById('officeGeofenceRadius').value ? parseFloat(document.getElementById('officeGeofenceRadius').value) : null
+            };
+
+            try {
+                const res = await fetch('/api/admin/tenant/settings', {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'Authorization': sessionStorage.getItem('admin_token')
+                    },
+                    body: JSON.stringify(payload)
+                });
+                
+                const resBranding = await fetch('/api/admin/branding', {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': sessionStorage.getItem('admin_token')
+                    },
+                    body: JSON.stringify(brandingPayload)
+                });
+
+                if (res.ok && resBranding.ok) {
+                    alert('SAML, branding, and geofencing configurations updated successfully!');
+                    await fetchTenants();
+                } else {
+                    const errText = !res.ok ? await res.text() : await resBranding.text();
+                    alert('Save settings failed: ' + errText);
+                }
+            } catch (err) {
+                alert('Save settings failed: ' + err.message);
+            }
+        });
+
+        // Form Submit: Save Policies
+        document.getElementById('policyForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const break_interval_minutes = parseInt(document.getElementById('breakInterval').value);
+            const enforce_screen_lock = document.getElementById('enforceLock').checked;
+            const active_hours_start = document.getElementById('activeHoursStart').value || '09:00';
+            const active_hours_end = document.getElementById('activeHoursEnd').value || '18:00';
+
+            try {
+                const res = await fetch('/api/admin/policies', {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'Authorization': sessionStorage.getItem('admin_token')
+                    },
+                    body: JSON.stringify({ tenant_id: currentTenantId, break_interval_minutes, enforce_screen_lock, active_hours_start, active_hours_end })
+                });
+                if (res.ok) {
+                    alert('Tenant policy deployed successfully!');
+                    await loadTenantMetrics();
+                }
+            } catch (err) {
+                alert('Policy deployment failed: ' + err.message);
+            }
+        });
+
+        function selectEmployee(empId) {
+            const emp = selectedTenantData.employees.find(e => e.id === empId);
+            if (!emp) return;
+
+            document.querySelectorAll('.timeline-row-item').forEach(item => {
+                item.classList.remove('selected-employee');
+                if (item.getAttribute('data-user-id') == empId) {
+                    item.classList.add('selected-employee');
+                }
+            });
+
+            // ── Update Wellness Index Widget to Selected Employee ──
+            document.getElementById('wellnessTitle').textContent = 'Employee Wellness Index';
+            document.getElementById('wellnessSubtitle').textContent = 'Individual focus density index';
+            document.getElementById('wellnessResetBtn').style.display = 'block';
+
+            document.getElementById('wellName').textContent = emp.name;
+            const statusClass = emp.status === 'active' ? 'active' : (emp.status === 'idle' ? 'idle' : 'offline');
+            const statusLabel = emp.status === 'active' ? 'ACTIVE' : emp.status.toUpperCase();
+            
+            const wellStatus = document.getElementById('wellStatus');
+            wellStatus.className = 'status-pill ' + statusClass;
+            wellStatus.innerHTML = '<span class="status-dot"></span>' + statusLabel;
+            
+            document.getElementById('wellClockIn').textContent = emp.clockIn || '09:00 AM';
+            document.getElementById('wellFocusPct').textContent = emp.focusPct + '%';
+            document.getElementById('wellActivityPct').textContent = (emp.focusPct > 0 ? Math.round(emp.focusPct * 0.25) : 18.5) + '%';
+            
+            const avatar = document.getElementById('wellAvatar');
+            avatar.textContent = emp.name.slice(0, 1).toUpperCase();
+            avatar.style.background = 'linear-gradient(135deg, var(--primary), var(--secondary))';
+            
+            const circle = document.getElementById('wellRadialCircle');
+            const circumference = 314.15;
+            const offset = circumference - (emp.focusPct / 100) * circumference;
+            circle.setAttribute('stroke-dashoffset', offset);
+
+            // ── Update Focus & App Audit Card ──
+            const auditCard = document.getElementById('employeeAuditCard');
+            auditCard.style.display = 'flex';
+
+            document.getElementById('auditName').textContent = emp.name;
+            document.getElementById('auditEmail').textContent = emp.email;
+            document.getElementById('auditAvatar').textContent = emp.name.slice(0, 1).toUpperCase();
+
+            // Formatter helper
+            function formatDuration(sec) {
+                if (!sec || sec < 0) return '0m';
+                const hrs = Math.floor(sec / 3600);
+                const mins = Math.floor((sec % 3600) / 60);
+                if (hrs > 0) {
+                    return hrs + 'h ' + mins + 'm';
+                }
+                return mins + 'm';
+            }
+
+            const appList = document.getElementById('auditAppUsageList');
+            appList.innerHTML = '';
+            if (!emp.appUsage || emp.appUsage.length === 0) {
+                appList.innerHTML = '<p style="color:var(--text-dim); font-size:0.85rem; margin:0;">No app usage telemetry synchronized yet.</p>';
+            } else {
+                const maxSeconds = Math.max(...emp.appUsage.map(a => a.total_seconds), 1);
+                emp.appUsage.forEach(app => {
+                    const pct = Math.round((app.total_seconds / maxSeconds) * 100);
+                    const item = document.createElement('div');
+                    item.style.display = 'flex';
+                    item.style.flexDirection = 'column';
+                    item.style.gap = '4px';
+                    item.innerHTML = 
+                        '<div style="display:flex; justify-content:space-between; font-size:0.8rem; font-weight:600;">' +
+                            '<span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:160px; color:var(--text);">' + app.app_name + '</span>' +
+                            '<span style="color:var(--text-dim);">' + formatDuration(app.total_seconds) + '</span>' +
+                        '</div>' +
+                        '<div style="background:var(--border); height:6px; border-radius:99px; overflow:hidden;">' +
+                            '<div style="background:linear-gradient(to right, var(--primary), var(--secondary)); width:' + pct + '%; height:100%; border-radius:99px;"></div>' +
+                        '</div>';
+                    appList.appendChild(item);
+                });
+            }
+
+            const streakVal = emp.focusPct > 85 ? '<span style="color:var(--danger);">⚠️ High Strain Risk</span>' : '<span style="color:var(--secondary);">✓ Normal</span>';
+            document.getElementById('diagStreak').innerHTML = streakVal;
+
+            const _sched = (selectedTenantData && selectedTenantData.scheduledHours) ? selectedTenantData.scheduledHours : 8.0;
+            const otVal = parseFloat(emp.totalWorkHours) > _sched ? '<span style="color:#f59e0b;">⚠️ Overtime (' + (parseFloat(emp.totalWorkHours) - _sched).toFixed(1) + 'h)</span>' : '<span style="color:var(--text-dim);">No Overtime</span>';
+            document.getElementById('diagOvertime').innerHTML = otVal;
+
+            let lockVal = '<span style="color:var(--text-dim);">Default (Enforced)</span>';
+            if (emp.enforce_screen_lock_override !== null) {
+                lockVal = emp.enforce_screen_lock_override === 1 ? '<span style="color:var(--secondary);">Custom (Enforced)</span>' : '<span style="color:var(--danger);">Custom (Disabled)</span>';
+            } else if (selectedTenantData.policy && selectedTenantData.policy.enforce_screen_lock === 0) {
+                lockVal = '<span style="color:var(--danger);">Default (Disabled)</span>';
+            }
+            document.getElementById('diagLockOverride').innerHTML = lockVal;
+        }
+
+        function resetWellnessToTeam() {
+            if (!selectedTenantData || selectedTenantData.employees.length === 0) return;
+            
+            document.getElementById('wellnessTitle').textContent = 'Team Wellness Index';
+            document.getElementById('wellnessSubtitle').textContent = 'Average focus density index';
+            document.getElementById('wellnessResetBtn').style.display = 'none';
+            
+            const emps = selectedTenantData.employees;
+            const avgFocus = Math.round(emps.reduce((sum, e) => sum + (e.focusPct || 0), 0) / emps.length);
+            const onlineCount = emps.filter(e => e.status === 'active').length;
+            
+            document.getElementById('wellName').textContent = 'Entire Team';
+            
+            const wellStatus = document.getElementById('wellStatus');
+            wellStatus.className = 'status-pill active';
+            wellStatus.innerHTML = '<span class="status-dot"></span>' + onlineCount + ' ONLINE';
+            
+            let earliest = null;
+            emps.forEach(e => {
+                if (e.clockIn) {
+                    if (!earliest || e.clockIn < earliest) earliest = e.clockIn;
+                }
+            });
+            document.getElementById('wellClockIn').textContent = earliest || '09:00 AM';
+            document.getElementById('wellFocusPct').textContent = avgFocus + '%';
+            document.getElementById('wellActivityPct').textContent = Math.round(avgFocus * 0.25) + '%';
+            
+            const avatar = document.getElementById('wellAvatar');
+            avatar.textContent = 'T';
+            avatar.style.background = 'linear-gradient(135deg, var(--primary), var(--secondary))';
+            
+            const circle = document.getElementById('wellRadialCircle');
+            const circumference = 314.15;
+            const offset = circumference - (avgFocus / 100) * circumference;
+            circle.setAttribute('stroke-dashoffset', offset);
+
+            document.getElementById('employeeAuditCard').style.display = 'none';
+            document.querySelectorAll('.timeline-row-item').forEach(item => {
+                item.classList.remove('selected-employee');
+            });
+        }
+
+        function renderCompanyAppAnalytics(data) {
+            const companyApps = {};
+            data.employees.forEach(emp => {
+                if (emp.appUsage) {
+                    emp.appUsage.forEach(app => {
+                        companyApps[app.app_name] = (companyApps[app.app_name] || 0) + app.total_seconds;
+                    });
+                }
+            });
+
+            const sortedApps = Object.entries(companyApps)
+                .map(entry => ({ name: entry[0], seconds: entry[1] }))
+                .sort((a, b) => b.seconds - a.seconds)
+                .slice(0, 5);
+
+            const companyAppList = document.getElementById('companyAppUsageList');
+            companyAppList.innerHTML = '';
+            
+            function formatDuration(sec) {
+                if (!sec || sec < 0) return '0m';
+                const hrs = Math.floor(sec / 3600);
+                const mins = Math.floor((sec % 3600) / 60);
+                if (hrs > 0) return hrs + 'h ' + mins + 'm';
+                return mins + 'm';
+            }
+
+            if (sortedApps.length === 0) {
+                companyAppList.innerHTML = '<p style="color:var(--text-dim); font-size:0.85rem; margin:0;">No app telemetry synchronized yet.</p>';
+            } else {
+                const maxSeconds = Math.max(...sortedApps.map(a => a.seconds), 1);
+                sortedApps.forEach(app => {
+                    const pct = Math.round((app.seconds / maxSeconds) * 100);
+                    const item = document.createElement('div');
+                    item.style.display = 'flex';
+                    item.style.flexDirection = 'column';
+                    item.style.gap = '4px';
+                    item.innerHTML = 
+                        '<div style="display:flex; justify-content:space-between; font-size:0.8rem; font-weight:600;">' +
+                            '<span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:160px; color:var(--text);">' + app.name + '</span>' +
+                            '<span style="color:var(--text-dim);">' + formatDuration(app.seconds) + '</span>' +
+                        '</div>' +
+                        '<div style="background:var(--border); height:6px; border-radius:99px; overflow:hidden;">' +
+                            '<div style="background:linear-gradient(to right, var(--secondary), var(--primary)); width:' + pct + '%; height:100%; border-radius:99px;"></div>' +
+                        '</div>';
+                    companyAppList.appendChild(item);
+                });
+            }
+        }
+
+        function filterTimelineList() {
+            const query = document.getElementById('employeeSearchInput').value.toLowerCase().trim();
+            const statusFilter = document.getElementById('employeeStatusFilter').value;
+            
+            document.querySelectorAll('.timeline-row-item').forEach(item => {
+                const userId = item.getAttribute('data-user-id');
+                const emp = selectedTenantData.employees.find(e => e.id == userId);
+                if (!emp) return;
+                
+                const matchesQuery = emp.name.toLowerCase().includes(query) || emp.email.toLowerCase().includes(query);
+                const matchesStatus = statusFilter === 'all' || emp.status === statusFilter;
+                
+                if (matchesQuery && matchesStatus) {
+                    item.style.display = 'flex';
+                } else {
+                    item.style.display = 'none';
+                }
+            });
+        }
+
+        function filterDirectoryList() {
+            const query = document.getElementById('directorySearchInput').value.toLowerCase().trim();
+            const rows = document.querySelectorAll('#employeeAdminTable tbody tr');
+            if (rows.length === 1 && rows[0].textContent.includes('No employee accounts')) return;
+            
+            rows.forEach((row, index) => {
+                const emp = window.currentEmployeesList[index];
+                if (!emp) return;
+                
+                const matchesQuery = emp.name.toLowerCase().includes(query) || emp.email.toLowerCase().includes(query);
+                if (matchesQuery) {
+                    row.style.display = '';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        }
+
+        function exportEmployeeCSV() {
+            if (!window.currentEmployeesList || window.currentEmployeesList.length === 0) {
+                alert('No employee data available to export.');
+                return;
+            }
+            
+            function formatDuration(sec) {
+                if (!sec || sec < 0) return '0m';
+                const hrs = Math.floor(sec / 3600);
+                const mins = Math.floor((sec % 3600) / 60);
+                if (hrs > 0) {
+                    return hrs + 'h ' + mins + 'm';
+                }
+                return mins + 'm';
+            }
+
+            let csv = 'Employee ID,Name,Email,Status,Clock-In,Total Worked Hours,Total Screen Hours,Focus Percentage,Top Applications\n';
+            window.currentEmployeesList.forEach(emp => {
+                const topApps = emp.appUsage ? emp.appUsage.map(a => a.app_name + ' (' + formatDuration(a.total_seconds) + ')').join('; ') : '';
+                csv += '"' + emp.id + '","' + emp.name + '","' + emp.email + '","' + emp.status + '","' + (emp.clockIn || '09:00 AM') + '","' + emp.totalWorkHours + '","' + emp.totalScreenTime + '","' + emp.focusPct + '%","' + topApps.replace(/"/g, '""') + '"\n';
+            });
+
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.setAttribute('href', url);
+            const filename = (selectedTenantData && selectedTenantData.tenant ? selectedTenantData.tenant.name.replace(/s+/g, '_') : 'Employee') + '_Telemetry_Report.csv';
+            link.setAttribute('download', filename);
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // Dynamic admin logo lookup based on email domain input
+        async function lookupAdminBranding() {
+            const email = document.getElementById('adminEmail').value.trim();
+            const logoContainer = document.getElementById('adminLogoContainer');
+            const logoImg = document.getElementById('adminLogoImg');
+            const loginHeader = document.getElementById('adminLoginHeader');
+            const passwordField = document.getElementById('adminPassword');
+            const passwordGroup = passwordField ? passwordField.closest('.form-group') : null;
+            const loginBtn = document.getElementById('adminLoginBtn');
+
+            if (!email || !email.includes('@')) {
+                logoContainer.style.display = 'none';
+                logoImg.src = '';
+                loginHeader.textContent = 'Oozee Cloud Admin Console';
+                isSamlEnabled = false;
+                samlSsoUrl = null;
+                if (passwordGroup) passwordGroup.style.display = 'block';
+                if (loginBtn) loginBtn.textContent = 'Sign In as Admin';
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/auth/saml/check', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email })
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.companyLogo) {
+                        logoImg.src = data.companyLogo;
+                        logoContainer.style.display = 'flex';
+                    } else {
+                        logoContainer.style.display = 'none';
+                        logoImg.src = '';
+                    }
+                    if (data.companyName) {
+                        loginHeader.textContent = data.companyName + ' Admin Console';
+                    } else {
+                        loginHeader.textContent = 'Oozee Cloud Admin Console';
+                    }
+
+                    if (data.samlEnabled) {
+                        isSamlEnabled = true;
+                        samlSsoUrl = data.ssoUrl;
+                        if (passwordGroup) passwordGroup.style.display = 'none';
+                        if (loginBtn) loginBtn.textContent = 'Sign In with Corporate SSO';
+                    } else {
+                        isSamlEnabled = false;
+                        samlSsoUrl = null;
+                        if (passwordGroup) passwordGroup.style.display = 'block';
+                        if (loginBtn) loginBtn.textContent = 'Sign In as Admin';
+                    }
+                }
+            } catch (err) {
+                console.error('Failed to lookup company logo:', err);
+            }
+        }
+
+        document.getElementById('adminEmail').addEventListener('input', lookupAdminBranding);
+        document.getElementById('adminEmail').addEventListener('blur', lookupAdminBranding);
+        document.getElementById('adminEmail').addEventListener('keypress', (e) => { if (e.key === 'Enter') handleAdminLogin(); });
+        document.getElementById('adminPassword').addEventListener('keypress', (e) => { if (e.key === 'Enter') handleAdminLogin(); });
+        
+        document.getElementById('employeeSearchInput').addEventListener('input', filterTimelineList);
+        document.getElementById('employeeStatusFilter').addEventListener('change', filterTimelineList);
+        document.getElementById('directorySearchInput').addEventListener('input', filterDirectoryList);
+
+        // User Overrides toggle controls
+        function toggleUserBreakInput() {
+            const checked = document.getElementById('userCustomBreak').checked;
+            document.getElementById('modalUserBreak').disabled = !checked;
+            if (!checked) {
+                document.getElementById('modalUserBreak').value = '';
+            }
+        }
+
+        function toggleUserLockInput() {
+            const checked = document.getElementById('userCustomLock').checked;
+            document.getElementById('modalUserLock').disabled = !checked;
+        }
+
+        // User Modal Helpers
+        function openAddUserModal() {
+            document.getElementById('userModalTitle').textContent = 'Add New Corporate Account';
+            document.getElementById('userModalSubtitle').textContent = 'Create a credentialed employee account for this workspace.';
+            document.getElementById('modalUserId').value = '';
+            document.getElementById('modalUserName').value = '';
+            document.getElementById('modalUserEmail').value = '';
+            document.getElementById('modalUserEmail').readOnly = false;
+            document.getElementById('modalUserPassword').value = '';
+            document.getElementById('modalUserPassword').required = true;
+            document.getElementById('passwordHelpText').textContent = 'Temporary password for initial client sign in.';
+            document.getElementById('userModalError').style.display = 'none';
+            
+            // Reset avatar
+            document.getElementById('modalUserAvatarUrl').value = '';
+            document.getElementById('modalUserAvatarPreview').src = '';
+            document.getElementById('modalUserPhotoFileName').textContent = 'No file chosen';
+            
+            // Reset policy overrides
+            document.getElementById('userCustomBreak').checked = false;
+            document.getElementById('modalUserBreak').value = '';
+            document.getElementById('modalUserBreak').disabled = true;
+            document.getElementById('userCustomLock').checked = false;
+            document.getElementById('modalUserLock').value = '1';
+            document.getElementById('modalUserLock').disabled = true;
+            
+            document.getElementById('userModal').style.display = 'flex';
+        }
+
+        function openEditUserModal(index) {
+            const emp = window.currentEmployeesList[index];
+            if (!emp) return;
+            document.getElementById('userModalTitle').textContent = 'Edit Corporate Account';
+            document.getElementById('userModalSubtitle').textContent = 'Update account details or reset credentials for this employee.';
+            document.getElementById('modalUserId').value = emp.id;
+            document.getElementById('modalUserName').value = emp.name;
+            document.getElementById('modalUserEmail').value = emp.email;
+            document.getElementById('modalUserEmail').readOnly = true; // Email is the unique key, typically locked for editing
+            document.getElementById('modalUserPassword').value = '';
+            document.getElementById('modalUserPassword').required = false;
+            document.getElementById('passwordHelpText').textContent = 'Leave blank to retain current employee password.';
+            document.getElementById('userModalError').style.display = 'none';
+            
+            // Populate avatar
+            document.getElementById('modalUserAvatarUrl').value = emp.avatar_url || '';
+            document.getElementById('modalUserAvatarPreview').src = emp.avatar_url || '';
+            if (emp.avatar_url) {
+                document.getElementById('modalUserPhotoFileName').textContent = 'Avatar Uploaded';
+            } else {
+                document.getElementById('modalUserPhotoFileName').textContent = 'No file chosen';
+            }
+            
+            // Populate policy overrides
+            if (emp.break_interval_override !== null && emp.break_interval_override !== undefined) {
+                document.getElementById('userCustomBreak').checked = true;
+                document.getElementById('modalUserBreak').value = emp.break_interval_override;
+                document.getElementById('modalUserBreak').disabled = false;
+            } else {
+                document.getElementById('userCustomBreak').checked = false;
+                document.getElementById('modalUserBreak').value = '';
+                document.getElementById('modalUserBreak').disabled = true;
+            }
+            if (emp.enforce_screen_lock_override !== null && emp.enforce_screen_lock_override !== undefined) {
+                document.getElementById('userCustomLock').checked = true;
+                document.getElementById('modalUserLock').value = emp.enforce_screen_lock_override.toString();
+                document.getElementById('modalUserLock').disabled = false;
+            } else {
+                document.getElementById('userCustomLock').checked = false;
+                document.getElementById('modalUserLock').value = '1';
+                document.getElementById('modalUserLock').disabled = true;
+            }
+            
+            document.getElementById('userModal').style.display = 'flex';
+        }
+
+        function closeUserModal() {
+            document.getElementById('userModal').style.display = 'none';
+        }
+
+        async function handleUserSubmit(e) {
+            e.preventDefault();
+            const token = sessionStorage.getItem('admin_token');
+            const userId = document.getElementById('modalUserId').value;
+            const name = document.getElementById('modalUserName').value.trim();
+            const email = document.getElementById('modalUserEmail').value.trim();
+            const password = document.getElementById('modalUserPassword').value.trim();
+            const modalError = document.getElementById('userModalError');
+
+            const customBreak = document.getElementById('userCustomBreak').checked;
+            const customLock = document.getElementById('userCustomLock').checked;
+
+            const payload = { 
+                name, 
+                email, 
+                tenant_id: currentTenantId,
+                avatar_url: document.getElementById('modalUserAvatarUrl').value,
+                break_interval_override: customBreak ? parseInt(document.getElementById('modalUserBreak').value) : null,
+                enforce_screen_lock_override: customLock ? parseInt(document.getElementById('modalUserLock').value) : null
+            };
+            if (password) {
+                payload.password = password;
+            }
+
+            const url = userId ? '/api/admin/users/' + userId : '/api/admin/users';
+            const method = userId ? 'PUT' : 'POST';
+
+            try {
+                const res = await fetch(url, {
+                    method,
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': token
+                    },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    closeUserModal();
+                    await loadTenantMetrics();
+                } else {
+                    modalError.textContent = data.error || 'Failed to save user account.';
+                    modalError.style.display = 'block';
+                }
+            } catch (err) {
+                modalError.textContent = 'Connection error: ' + err.message;
+                modalError.style.display = 'block';
+            }
+        }
+
+        async function handleDeleteUser(userId) {
+            if (!confirm('Are you sure you want to permanently delete this employee account? All associated tracking history will be removed.')) {
+                return;
+            }
+            const token = sessionStorage.getItem('admin_token');
+            try {
+                const res = await fetch('/api/admin/users/' + userId, {
+                    method: 'DELETE',
+                    headers: { 'Authorization': token }
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    await loadTenantMetrics();
+                } else {
+                    alert(data.error || 'Failed to delete user.');
+                }
+            } catch (err) {
+                alert('Connection error: ' + err.message);
+            }
+        }
+
+        // Profile Settings Helpers
+        function handleProfilePhotoUpload(input) {
+            const file = input.files[0];
+            if (!file) return;
+            document.getElementById('profileFileName').textContent = file.name;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const base64Str = e.target.result;
+                document.getElementById('profileAvatarUrl').value = base64Str;
+                document.getElementById('profileAvatarPreview').src = base64Str;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function handleLogoUpload(input) {
+            const file = input.files[0];
+            if (!file) return;
+            document.getElementById('logoFileName').textContent = file.name;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const base64Str = e.target.result;
+                document.getElementById('logoUrl').value = base64Str;
+                const sidebarLogo = document.getElementById('sidebarLogoLetter');
+                sidebarLogo.textContent = '';
+                sidebarLogo.style.backgroundImage = "url('" + base64Str + "')";
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function handleModalUserPhotoUpload(input) {
+            const file = input.files[0];
+            if (!file) return;
+            document.getElementById('modalUserPhotoFileName').textContent = file.name;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const base64Str = e.target.result;
+                document.getElementById('modalUserAvatarUrl').value = base64Str;
+                document.getElementById('modalUserAvatarPreview').src = base64Str;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function handleProfileSubmit(e) {
+            e.preventDefault();
+            const token = sessionStorage.getItem('admin_token');
+            const name = document.getElementById('profileName').value.trim();
+            const email = document.getElementById('profileEmail').value.trim();
+            const avatar_url = document.getElementById('profileAvatarUrl').value.trim();
+            const password = document.getElementById('profilePassword').value.trim();
+            const successAlert = document.getElementById('profileSuccess');
+            const errorAlert = document.getElementById('profileError');
+
+            successAlert.style.display = 'none';
+            errorAlert.style.display = 'none';
+
+            const payload = { name, email, avatar_url };
+            if (password) {
+                payload.password = password;
+            }
+
+            try {
+                const res = await fetch('/api/admin/profile', {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': token
+                    },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    successAlert.style.display = 'block';
+                    document.getElementById('profilePassword').value = '';
+                    // Update session storage
+                    sessionStorage.setItem('admin_name', data.name);
+                    // Refresh metrics to update sidebar
+                    await loadTenantMetrics();
+                } else {
+                    errorAlert.textContent = data.error || 'Failed to update profile settings.';
+                    errorAlert.style.display = 'block';
+                }
+            } catch (err) {
+                errorAlert.textContent = 'Connection error: ' + err.message;
+                errorAlert.style.display = 'block';
+            }
+        }
+
+        // Force Policy overrides bulk reset
+        async function handleForceGlobalPolicy() {
+            if (!confirm('Are you sure you want to clear all individual user policy overrides and force the global policy across all employee devices?')) {
+                return;
+            }
+            const token = sessionStorage.getItem('admin_token');
+            try {
+                const res = await fetch('/api/admin/policies/clear-overrides', {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'Authorization': token 
+                    },
+                    body: JSON.stringify({ tenant_id: currentTenantId })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    alert('All individual employee policy overrides have been successfully cleared!');
+                    await loadTenantMetrics();
+                } else {
+                    alert(data.error || 'Failed to clear policy overrides.');
+                }
+            } catch (err) {
+                alert('Connection error: ' + err.message);
+            }
+        }
+
+        // Initialize loading
+        checkAdminAuth();
+        fetchTenants();
+    </script>
+</body>
+</html>
+    

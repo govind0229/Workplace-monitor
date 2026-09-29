@@ -1,0 +1,46 @@
+<div class="view-title">
+    <h2>User Profile</h2>
+    <p class="view-subtitle">Manage your personal details and avatar</p>
+</div>
+
+<div class="profile-container">
+    <div class="glass-card profile-card">
+        <div class="settings-section-title">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
+            </svg>
+            Personal Information
+        </div>
+
+        <div id="profilePageSuccess" style="display:none; color:var(--secondary); font-weight:600; font-size:0.85rem; margin-bottom:12px;">Profile updated successfully!</div>
+        <div id="profilePageError" style="display:none; color:var(--danger); font-weight:600; font-size:0.85rem; margin-bottom:12px;"></div>
+
+        <div class="profile-header" style="display:flex; align-items:center; gap:16px; margin-bottom:20px; flex-wrap:wrap;">
+            <img id="profilePageAvatar" style="width: 80px; height: 80px; border-radius: 50%; object-fit: cover; background: var(--border); border: 2px solid var(--primary);" src="" onerror="this.onerror=null; this.src='data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iIzYzNjZmMSI+PHBhdGggZD0iTTEyIDJDNi40OCAyIDIgNi40OCAyIDEyczQuNDggMTAgMTAgMTAgMTAtNC40OCAxMC0xMFMxNy41MiAyIDEyIDJ6bTAgM2MxLjY2IDAgMyAxLjM0IDMgM3MtMS4zNCAzLTMgMy0zLTEuMzQtMy0zIDEuMzQtMyAzLTN6bTAgMTQuMmMtMi41IDAtNC43MS0xLjI4LTYtMy4yMi4wMy0xLjk5IDQtMy4wOCA2LTMuMDggMS45OSAwIDUuOTcgMS4wOSA2IDMuMDgtMS4yOSAxLjk0LTMuNSAzLjIyLTYgMy4yMnoiLz48L3N2Zz4='">
+            <div>
+                <h3 id="profilePageName" style="margin:0; font-size:1.3rem;">User</h3>
+                <p id="profilePageEmail" style="margin:4px 0 0; color:var(--text-dim); font-size:0.9rem;"></p>
+                <p id="profilePageRole" style="margin:4px 0 0; color:var(--text-dim); font-size:0.8rem;"></p>
+            </div>
+        </div>
+
+        <div class="setting-group" style="flex-direction: column; align-items: stretch; gap: 16px; width: 100%;">
+            <div style="display:flex; align-items:center; gap:16px;">
+                <div>
+                    <span id="profilePageFileName" style="font-size: 0.8rem; color: var(--text-dim); display:block; margin-bottom:4px;">No profile photo uploaded</span>
+                    <input type="file" id="profilePagePhotoFile" accept="image/*" onchange="handleProfilePhotoUpload(this)" style="display: none;">
+                    <button type="button" class="btn btn-sm secondary" onclick="document.getElementById('profilePagePhotoFile').click()">Choose Image</button>
+                </div>
+                <input type="hidden" id="profilePageAvatarUrl">
+            </div>
+
+            <div class="input-field" style="width: 100%; max-width: 320px;">
+                <label>New Password</label>
+                <input type="password" id="profilePagePassword" placeholder="••••••••" style="background: rgba(255,255,255,0.05); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 8px; font-size: 0.9rem; outline: none; width: 100%;">
+            </div>
+            <button type="button" class="btn btn-sm primary" onclick="saveProfilePage()" style="align-self: flex-start; margin-top:8px;">Save Profile</button>
+        </div>
+    </div>
+</div>

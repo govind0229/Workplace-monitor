@@ -1,0 +1,42 @@
+name: Auto Test CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  auto-test:
+    name: Automated Monorepo Tests & Build Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: ⬇️ Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: 🟢 Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: 📦 Install Monorepo Dependencies
+        run: npm install
+
+      - name: 🗄️ Validate Prisma Schema
+        run: |
+          cd apps/api
+          npx prisma validate
+          npx prisma generate
+          cd ../..
+
+      - name: 🧪 Execute Monorepo Auto-Tests
+        run: npm test
+
+      - name: 🏗️ Verify Web Production Build
+        run: npm run build:web
