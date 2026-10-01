@@ -111,20 +111,21 @@ async function initWellbeing() {
         const isSelected = wbState.selected.includes(act.id);
         const dur = breakDurations[act.id] || 0;
         const breaks = breakStartTimes[act.id] || [];
-        
+
         let footerTime = '';
         if (breaks.length === 1) {
             footerTime = `<span class="wb-card-time">Started ${fmt12h(breaks[0])}</span><span class="wb-card-time-sep"></span>`;
         } else if (breaks.length > 1) {
             footerTime = `<span class="wb-card-time">${breaks.length} sessions (Last: ${fmt12h(breaks[breaks.length - 1])})</span><span class="wb-card-time-sep"></span>`;
         }
-        
+
         const detailDur = dur > 0 ? `<span>Today: ${fmtDur(dur)}</span>` : `<span>0m today</span>`;
-        
+        const emojiOrIcon = act.emoji || act.svgIcon || '❓';
+
         return `
         <div class="wb-card ${isSelected ? 'wb-card-selected' : ''}" style="--act-color: ${act.color}" onclick="toggleWellbeingActivity('${act.id}')">
             <div class="wb-card-icon-wrap">
-                ${act.svgIcon}
+                ${emojiOrIcon}
             </div>
             <div class="wb-card-content">
                 <div class="wb-card-header">
@@ -133,7 +134,6 @@ async function initWellbeing() {
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
                     </div>
                 </div>
-                <div class="wb-card-desc">${act.desc}</div>
                 <div class="wb-card-footer">
                     ${clockSvg}
                     ${footerTime}${detailDur}
