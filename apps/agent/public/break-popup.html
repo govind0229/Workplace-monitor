@@ -360,6 +360,9 @@
 
   <script src="shared-activities.js"></script>
   <script>
+    console.log('🚀 Break popup script starting...');
+    console.log('✅ shared-activities.js loaded:', typeof window.wellbeingActivities !== 'undefined');
+
     const savedTheme = localStorage.getItem('theme') || 'system';
     let activeTheme = savedTheme;
     if (savedTheme === 'system') {
@@ -454,15 +457,24 @@
       }
     }
 
+    function escapeHtml(text) {
+      if (!text) return '';
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
     async function logBreak(reason) {
+      console.log(`🚀 Logging break with reason: ${reason}`);
       try {
-        await fetch('/start-break', {
+        const response = await fetch('/start-break', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ reason: reason })
         });
+        console.log(`✅ Break logged successfully:`, await response.json());
       } catch (err) {
-        console.error("Error logging break:", err);
+        console.error("❌ Error logging break:", err);
       } finally {
         closeWindow();
       }
@@ -470,27 +482,41 @@
 
     function renderDynamicOptions() {
       const grid = document.getElementById('dynamicBreakGrid');
-      const selectedIds = JSON.parse(localStorage.getItem('wbSelected') || '["lunch","water","stretch_walk","breathe"]');
-
-      if (!window.wellbeingActivities || !Array.isArray(window.wellbeingActivities)) {
-        console.error('❌ wellbeingActivities not loaded!');
-        grid.innerHTML = '<p style="color: var(--danger); text-align: center; padding: 20px;">Error loading activities. Please reload.</p>';
+      if (!grid) {
+        console.error('❌ Grid element not found!');
         return;
       }
 
+      const selectedIds = JSON.parse(localStorage.getItem('wbSelected') || '["lunch","water","stretch_walk","breathe"]');
+      console.log('📌 Selected activity IDs:', selectedIds);
+
+      if (!window.wellbeingActivities || !Array.isArray(window.wellbeingActivities)) {
+        console.error('❌ wellbeingActivities not loaded!');
+        console.log('Available window properties:', Object.keys(window).filter(k => k.includes('activity') || k.includes('Activity') || k.includes('well')));
+        grid.innerHTML = '<p style="color: var(--danger); text-align: center; padding: 20px;">⚠️ Error loading activities. Please refresh.</p>';
+        return;
+      }
+
+      console.log('✅ Activities available:', window.wellbeingActivities.map(a => a.id).join(', '));
+
       let html = '';
       const activityIds = [];
+      let renderedCount = 0;
 
       selectedIds.forEach(id => {
         const act = window.wellbeingActivities.find(a => a.id === id);
         if (act) {
            activityIds.push(act.id);
-           console.log(`✅ Added activity: ${act.id} - ${act.title}`);
+           renderedCount++;
+           console.log(`✅ ${renderedCount}. Added activity: ${act.id} - ${act.title}`);
+
+           // Escape HTML in SVG to prevent injection
+           const safeHtml = act.svgIcon || '❓';
            html += `
              <button class="break-action-card dynamic-card" data-activity-id="${act.id}" style="--hover-color: ${act.color}">
-               <div class="action-emoji">${act.svgIcon}</div>
+               <div class="action-emoji">${safeHtml}</div>
                <div class="action-content">
-                 <span class="action-title">${act.title}</span>
+                 <span class="action-title">${escapeHtml(act.title)}</span>
                </div>
              </button>
            `;
@@ -498,6 +524,18 @@
           console.warn(`⚠️ Activity not found: ${id}`);
         }
       });
+
+      if (renderedCount === 0) {
+        console.error('❌ No activities rendered! Using fallback...');
+        html = `
+          <button class="break-action-card dynamic-card" data-activity-id="break" style="--hover-color: #10b981">
+            <div class="action-emoji">☕</div>
+            <div class="action-content">
+              <span class="action-title">Take a Break</span>
+            </div>
+          </button>
+        `;
+      }
 
       html += `
         <button class="break-action-card snooze-card" id="btnSnooze">
@@ -515,26 +553,37 @@
         </button>
       `;
 
+      console.log(`📝 Setting grid innerHTML with ${renderedCount} activities...`);
       grid.innerHTML = html;
-      console.log(`✅ Grid HTML updated with ${activityIds.length} activities`);
+      console.log(`✅ Grid HTML updated. Grid content length: ${grid.innerHTML.length}`);
 
-      // Bind activity button handlers using event delegation
-      const activityButtons = grid.querySelectorAll('.break-action-card:not(#btnSnooze)');
-      console.log(`📌 Found ${activityButtons.length} activity buttons to bind`);
+      // Small delay to ensure DOM is updated
+      setTimeout(() => {
+        // Bind activity button handlers using event delegation
+        const activityButtons = grid.querySelectorAll('.break-action-card:not(#btnSnooze)');
+        console.log(`📌 Found ${activityButtons.length} activity buttons to bind`);
 
-      activityButtons.forEach((btn, idx) => {
-        const activityId = btn.dataset.activityId;
-        console.log(`🔗 Binding button ${idx + 1}: ${activityId}`);
+        if (activityButtons.length === 0) {
+          console.error('❌ No buttons found! Grid HTML:', grid.innerHTML.slice(0, 200));
+          return;
+        }
 
-        btn.addEventListener('click', async (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          console.log(`🎯 Button clicked: ${activityId}`);
-          if (activityId) {
-            await logBreak(activityId);
-          }
+        activityButtons.forEach((btn, idx) => {
+          const activityId = btn.dataset.activityId;
+          console.log(`🔗 Binding button ${idx + 1}: ${activityId}`);
+
+          btn.addEventListener('click', async (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            console.log(`🎯 CLICK! Button clicked: ${activityId}`);
+            if (activityId) {
+              await logBreak(activityId);
+            }
+          });
+
+          console.log(`✅ Click listener attached to button ${idx + 1}`);
         });
-      });
+      }, 50);
 
       // Helper to snooze break
       const performSnooze = async () => {
@@ -594,9 +643,27 @@
       }
     });
 
-    // Run on load
-    loadStatus();
-    renderDynamicOptions();
+    // Wait for shared-activities to load, then render
+    function initializeBreakPopup() {
+      console.log('📋 Checking wellbeingActivities availability...');
+
+      if (typeof window.wellbeingActivities === 'undefined' || !Array.isArray(window.wellbeingActivities)) {
+        console.warn('⏳ wellbeingActivities not ready yet, retrying in 100ms...');
+        setTimeout(initializeBreakPopup, 100);
+        return;
+      }
+
+      console.log('✅ wellbeingActivities ready! Activities:', window.wellbeingActivities.length);
+      loadStatus();
+      renderDynamicOptions();
+    }
+
+    // Start on document ready
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initializeBreakPopup);
+    } else {
+      initializeBreakPopup();
+    }
   </script>
 </body>
 </html>
