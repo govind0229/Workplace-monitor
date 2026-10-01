@@ -52,13 +52,13 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <div className="h-full flex flex-col">
-      <div className="flex items-center gap-2.5 px-5 h-16 border-b border-border">
-        <span className="w-9 h-9 rounded-lg bg-brand text-brand-fg flex items-center justify-center shadow-card">
+      <div className="flex items-center gap-3 px-5 h-16 border-b border-border">
+        <span className="w-9 h-9 rounded-xl bg-brand text-brand-fg flex items-center justify-center shadow-card">
           <Activity className="w-5 h-5" />
         </span>
         <div className="min-w-0">
-          <div className="font-semibold text-xs leading-tight tracking-tight">Oozee</div>
-          <div className="text-[10px] text-muted truncate">{user.companyName || "Enterprise"}</div>
+          <div className="font-semibold text-sm leading-tight tracking-tight">Oozee</div>
+          <div className="text-[11px] text-muted truncate">{user.companyName || "Enterprise"}</div>
         </div>
       </div>
 
@@ -71,7 +71,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
               href={href}
               onClick={onNavigate}
               className={cn(
-                "flex items-center gap-2.5 px-3 h-10 rounded-lg text-xs font-medium transition-colors",
+                "flex items-center gap-3 px-3 h-10 rounded-xl text-sm font-medium transition-colors",
                 active ? "bg-brand-soft text-brand-soft-fg" : "text-fg-2 hover:bg-surface-2 hover:text-fg"
               )}
             >
@@ -82,12 +82,12 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         })}
       </nav>
 
-      <div className="p-2 border-t border-border">
-        <div className="flex items-center gap-2.5 px-1.5 py-1.5 rounded-lg">
-          <Avatar name={user.name} size={28} />
+      <div className="p-3 border-t border-border">
+        <div className="flex items-center gap-3 px-2 py-2 rounded-xl">
+          <Avatar name={user.name} size={34} />
           <div className="min-w-0 flex-1">
-            <div className="text-xs font-medium truncate">{user.name}</div>
-            <div className="text-[10px] text-muted truncate capitalize">{user.role.toLowerCase()}</div>
+            <div className="text-sm font-medium truncate">{user.name}</div>
+            <div className="text-[11px] text-muted truncate capitalize">{user.role.toLowerCase()}</div>
           </div>
           <button
             type="button"
@@ -116,7 +116,7 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
   const showRefresh = isAdminRole(user.role);
 
   return (
-    <header className="sticky top-0 z-20 h-16 border-b border-border bg-bg/80 backdrop-blur flex items-center gap-2.5 px-4 sm:px-6">
+    <header className="sticky top-0 z-20 h-16 border-b border-border bg-bg/80 backdrop-blur flex items-center gap-3 px-4 sm:px-6">
       <button
         type="button"
         onClick={onMenu}
@@ -125,7 +125,7 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
       >
         <Menu className="w-5 h-5" />
       </button>
-      <div className="flex items-center gap-2 text-xs min-w-0">
+      <div className="flex items-center gap-2 text-sm min-w-0">
         <span className="text-muted hidden sm:inline">{user.companyName || "Oozee"}</span>
         <ChevronsUpDown className="w-3.5 h-3.5 text-muted-2 hidden sm:inline rotate-90" />
         <span className="font-medium truncate">{current?.label ?? "Dashboard"}</span>
