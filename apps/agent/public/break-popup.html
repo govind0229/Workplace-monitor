@@ -505,11 +505,11 @@
         const act = window.wellbeingActivities.find(a => a.id === id);
         if (act) {
           renderedCount++;
-          const safeHtml = act.svgIcon || '❓';
+          const emoji = act.emoji || '❓';
           const onClick = `handleActivityClick('${act.id}')`;
           html += `
             <button class="break-action-card dynamic-card" onclick="${onClick}" style="--hover-color: ${act.color}">
-              <div class="action-emoji">${safeHtml}</div>
+              <div class="action-emoji">${emoji}</div>
               <div class="action-content">
                 <span class="action-title">${escapeHtml(act.title)}</span>
               </div>
@@ -532,8 +532,8 @@
       }
 
       html += `
-        <button class="break-action-card snooze-card" onclick="handleSnoozeClick()">
-          <div class="action-emoji">⏳</div>
+        <button class="break-action-card snooze-card" onclick="handleSnoozeClick()" style="cursor: pointer;">
+          <div class="action-emoji">⏰</div>
           <div class="action-content">
             <span class="action-title">Snooze</span>
             <select id="snoozeTimeSelect" class="snooze-select" onclick="event.stopPropagation()">
