@@ -113,6 +113,14 @@
             </button>
         </nav>
         <div class="sidebar-footer">
+            <button id="logoutBtn" class="logout-btn" title="Sign out and return to login">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                    <polyline points="16 17 21 12 16 7"></polyline>
+                    <line x1="21" y1="12" x2="9" y2="12"></line>
+                </svg>
+                <span class="nav-label" style="font-size: 0.8rem;">Logout</span>
+            </button>
             <span class="version-badge">v9.1.0</span>
         </div>
     </div>
@@ -1506,6 +1514,7 @@
                 const res = await fetch('/api/local/status');
                 const data = await res.json();
                 setupBadge();
+                const logoutBtn = document.getElementById('logoutBtn');
                 if (data.loggedIn) {
                     loginOverlay.classList.remove('active');
                     const badge = document.getElementById('enterpriseBadge');
@@ -1518,7 +1527,10 @@
                     if (headerAvatar) {
                         headerAvatar.src = data.user.avatar_url || '';
                     }
-                    
+                    if (logoutBtn) {
+                        logoutBtn.style.display = 'flex';
+                    }
+
                     if (!isProfilePopulated) {
                         const avatarUrlInput = document.getElementById('userAvatarUrl');
                         const avatarPreview = document.getElementById('userAvatarPreview');
@@ -1538,6 +1550,9 @@
                     loginOverlay.classList.add('active');
                     const badge = document.getElementById('enterpriseBadge');
                     if (badge) badge.style.display = 'none';
+                    if (logoutBtn) {
+                        logoutBtn.style.display = 'none';
+                    }
                     isProfilePopulated = false;
                     if (data.authExpired && loginError) {
                         loginError.textContent = 'Your session expired or the server was reset. Please sign in again.';
@@ -1598,19 +1613,34 @@
         }
 
         async function logout() {
-            if (!confirm('Are you sure you want to log out of Oozee Enterprise?')) return;
+            const userLabel = document.getElementById('enterpriseUserLabel')?.textContent || 'your profile';
+            if (!confirm(`Sign out of ${userLabel}?\n\nYou can log back in with any profile at any time.`)) return;
             try {
-                await fetch('/api/local/logout', { method: 'POST' });
-                await checkAuthStatus();
-                if (window.location.reload) window.location.reload();
+                const res = await fetch('/api/local/logout', { method: 'POST' });
+                if (res.ok) {
+                    await checkAuthStatus();
+                    // Small delay to show login screen has loaded
+                    setTimeout(() => {
+                        if (window.location.reload) window.location.reload();
+                    }, 300);
+                } else {
+                    alert('Logout failed. Please try again.');
+                }
             } catch (err) {
                 console.error('Logout error:', err);
+                alert('Error during logout: ' + err.message);
             }
         }
 
         loginSubmitBtn.addEventListener('click', login);
         loginEmail.addEventListener('keypress', (e) => { if (e.key === 'Enter') login(); });
         loginPassword.addEventListener('keypress', (e) => { if (e.key === 'Enter') login(); });
+
+        // Logout button event listener
+        const logoutBtn = document.getElementById('logoutBtn');
+        if (logoutBtn) {
+            logoutBtn.addEventListener('click', logout);
+        }
 
         window.handleUserPhotoUpload = function(input) {
             const file = input.files[0];

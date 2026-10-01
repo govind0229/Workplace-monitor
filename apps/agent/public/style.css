@@ -237,9 +237,20 @@ body::before {
 }
 
 .sidebar.minimized .sidebar-footer {
-  padding: 0;
+  padding: 0 8px;
   display: flex;
   justify-content: center;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sidebar.minimized .logout-btn {
+  padding: 8px;
+  justify-content: center;
+}
+
+.sidebar.minimized .logout-btn .nav-label {
+  display: none;
 }
 
 /* Flip the arrow when minimized */
@@ -358,6 +369,38 @@ nav {
 
 .sidebar-footer {
   padding: 0 28px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.logout-btn {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-size: 0.75rem;
+  font-weight: 600;
+  outline: none;
+}
+
+.logout-btn:hover {
+  color: var(--danger);
+  border-color: var(--danger);
+  background: rgba(239, 68, 68, 0.08);
+}
+
+.logout-btn svg {
+  width: 14px;
+  height: 14px;
 }
 
 .version-badge {
