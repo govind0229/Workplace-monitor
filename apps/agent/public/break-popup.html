@@ -192,6 +192,10 @@
       transition: all 0.25s cubic-bezier(0.25, 0.8, 0.25, 1);
     }
 
+    .break-action-card {
+      pointer-events: auto;
+    }
+
     .break-action-card:hover {
       background: var(--surface-hover) !important;
       transform: translateY(-2px);
@@ -266,23 +270,32 @@
       color: var(--text);
       font-size: 0.72rem;
       font-weight: 500;
-      padding: 2px 6px;
+      padding: 3px 6px;
       margin-top: 2px;
       outline: none;
       cursor: pointer;
       font-family: inherit;
       transition: all 0.2s ease;
       text-align: center;
+      pointer-events: auto;
+      position: relative;
+      z-index: 10;
     }
-    
+
     .snooze-select:hover {
       background: var(--surface-hover);
       border-color: var(--accent);
     }
 
+    .snooze-select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px var(--primary-dim);
+    }
+
     .snooze-select option {
       background: var(--container-bg);
       color: var(--text);
+      padding: 2px 4px;
     }
 
     .break-dismiss-button {
@@ -458,18 +471,16 @@
     function renderDynamicOptions() {
       const grid = document.getElementById('dynamicBreakGrid');
       const selectedIds = JSON.parse(localStorage.getItem('wbSelected') || '["lunch","water","stretch_walk","breathe"]');
-      
+
       let html = '';
-      
-      // We always add a generic 'Short Break' option at the top if desired, or we just render selected wellbeing options
-      
+      const activityIds = [];
+
       selectedIds.forEach(id => {
         const act = wellbeingActivities.find(a => a.id === id);
         if (act) {
-           // We extract the inner SVG/emoji depending on if it's an emoji or SVG. 
-           // wellbeingActivities uses SVG string. We can just inject it.
+           activityIds.push(act.id);
            html += `
-             <button class="break-action-card dynamic-card" style="--hover-color: ${act.color}" onclick="logBreak('${act.id}')">
+             <button class="break-action-card dynamic-card" data-activity-id="${act.id}" style="--hover-color: ${act.color}">
                <div class="action-emoji">${act.svgIcon}</div>
                <div class="action-content">
                  <span class="action-title">${act.title}</span>
@@ -479,13 +490,12 @@
         }
       });
 
-      // Always append Snooze option at the end
       html += `
         <button class="break-action-card snooze-card" id="btnSnooze">
           <div class="action-emoji">⏳</div>
           <div class="action-content">
             <span class="action-title">Snooze</span>
-            <select id="snoozeTimeSelect" class="snooze-select" onclick="event.stopPropagation()">
+            <select id="snoozeTimeSelect" class="snooze-select">
               <option value="5">5m</option>
               <option value="10" selected>10m</option>
               <option value="15">15m</option>
@@ -498,10 +508,20 @@
 
       grid.innerHTML = html;
 
-      // Bind Snooze handler
-      document.getElementById('btnSnooze').addEventListener('click', async (e) => {
-        if (e.target.tagName === 'SELECT' || e.target.tagName === 'OPTION') return;
-        const mins = parseInt(document.getElementById('snoozeTimeSelect').value || '10');
+      // Bind activity button handlers using event delegation
+      grid.querySelectorAll('.break-action-card:not(#btnSnooze)').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const activityId = btn.dataset.activityId;
+          if (activityId) {
+            await logBreak(activityId);
+          }
+        });
+      });
+
+      // Helper to snooze break
+      const performSnooze = async () => {
+        const select = document.getElementById('snoozeTimeSelect');
+        const mins = parseInt(select?.value || '10');
         try {
           await fetch('/snooze-break-reminder', {
             method: 'POST',
@@ -513,8 +533,33 @@
         } finally {
           closeWindow();
         }
+      };
+
+      // Bind Snooze handler with proper event handling
+      const snoozeBtn = document.getElementById('btnSnooze');
+      snoozeBtn.addEventListener('click', async (e) => {
+        // Only trigger snooze if click target is the button itself, not the select
+        if (e.target.tagName === 'SELECT' || e.target.tagName === 'OPTION') return;
+        if (e.target.closest('.snooze-select')) return;
+        await performSnooze();
       });
-      
+
+      // Make select immediately responsive
+      const select = document.getElementById('snoozeTimeSelect');
+      if (select) {
+        select.addEventListener('click', (e) => {
+          e.stopPropagation();
+        }, true); // Use capture phase
+        select.addEventListener('change', (e) => {
+          e.stopPropagation();
+        }, true); // Use capture phase
+        // Optional: Auto-submit on change for UX
+        select.addEventListener('change', async () => {
+          // Allow slight delay for user to see their selection
+          setTimeout(performSnooze, 200);
+        });
+      }
+
       sendHeightToNative();
     }
 
