@@ -82,9 +82,9 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         })}
       </nav>
 
-      <div className="p-1.5 border-t border-border">
-        <div className="flex items-center gap-1.5 px-1 py-1 rounded-xl">
-          <Avatar name={user.name} size={24} />
+      <div className="p-1 border-t border-border">
+        <div className="flex items-center gap-1 px-1 py-0.5 rounded-xl">
+          <Avatar name={user.name} size={20} />
           <div className="min-w-0 flex-1">
             <div className="text-sm font-medium truncate">{user.name}</div>
             <div className="text-[11px] text-muted truncate capitalize">{user.role.toLowerCase()}</div>

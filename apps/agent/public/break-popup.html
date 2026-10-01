@@ -492,43 +492,37 @@
 
       if (!window.wellbeingActivities || !Array.isArray(window.wellbeingActivities)) {
         console.error('❌ wellbeingActivities not loaded!');
-        console.log('Available window properties:', Object.keys(window).filter(k => k.includes('activity') || k.includes('Activity') || k.includes('well')));
-        grid.innerHTML = '<p style="color: var(--danger); text-align: center; padding: 20px;">⚠️ Error loading activities. Please refresh.</p>';
+        grid.innerHTML = '<p style="color: #ef4444; text-align: center; padding: 20px;">⚠️ Error loading activities. Please refresh.</p>';
         return;
       }
 
       console.log('✅ Activities available:', window.wellbeingActivities.map(a => a.id).join(', '));
 
       let html = '';
-      const activityIds = [];
       let renderedCount = 0;
 
       selectedIds.forEach(id => {
         const act = window.wellbeingActivities.find(a => a.id === id);
         if (act) {
-           activityIds.push(act.id);
-           renderedCount++;
-           console.log(`✅ ${renderedCount}. Added activity: ${act.id} - ${act.title}`);
-
-           // Escape HTML in SVG to prevent injection
-           const safeHtml = act.svgIcon || '❓';
-           html += `
-             <button class="break-action-card dynamic-card" data-activity-id="${act.id}" style="--hover-color: ${act.color}">
-               <div class="action-emoji">${safeHtml}</div>
-               <div class="action-content">
-                 <span class="action-title">${escapeHtml(act.title)}</span>
-               </div>
-             </button>
-           `;
-        } else {
-          console.warn(`⚠️ Activity not found: ${id}`);
+          renderedCount++;
+          const safeHtml = act.svgIcon || '❓';
+          const onClick = `handleActivityClick('${act.id}')`;
+          html += `
+            <button class="break-action-card dynamic-card" onclick="${onClick}" style="--hover-color: ${act.color}">
+              <div class="action-emoji">${safeHtml}</div>
+              <div class="action-content">
+                <span class="action-title">${escapeHtml(act.title)}</span>
+              </div>
+            </button>
+          `;
+          console.log(`✅ ${renderedCount}. Added: ${act.id}`);
         }
       });
 
       if (renderedCount === 0) {
         console.error('❌ No activities rendered! Using fallback...');
         html = `
-          <button class="break-action-card dynamic-card" data-activity-id="break" style="--hover-color: #10b981">
+          <button class="break-action-card dynamic-card" onclick="handleActivityClick('break')" style="--hover-color: #10b981">
             <div class="action-emoji">☕</div>
             <div class="action-content">
               <span class="action-title">Take a Break</span>
@@ -538,11 +532,11 @@
       }
 
       html += `
-        <button class="break-action-card snooze-card" id="btnSnooze">
+        <button class="break-action-card snooze-card" onclick="handleSnoozeClick()">
           <div class="action-emoji">⏳</div>
           <div class="action-content">
             <span class="action-title">Snooze</span>
-            <select id="snoozeTimeSelect" class="snooze-select">
+            <select id="snoozeTimeSelect" class="snooze-select" onclick="event.stopPropagation()">
               <option value="5">5m</option>
               <option value="10" selected>10m</option>
               <option value="15">15m</option>
@@ -553,82 +547,35 @@
         </button>
       `;
 
-      console.log(`📝 Setting grid innerHTML with ${renderedCount} activities...`);
+      console.log(`📝 Rendering ${renderedCount} activities...`);
       grid.innerHTML = html;
-      console.log(`✅ Grid HTML updated. Grid content length: ${grid.innerHTML.length}`);
-
-      // Small delay to ensure DOM is updated
-      setTimeout(() => {
-        // Bind activity button handlers using event delegation
-        const activityButtons = grid.querySelectorAll('.break-action-card:not(#btnSnooze)');
-        console.log(`📌 Found ${activityButtons.length} activity buttons to bind`);
-
-        if (activityButtons.length === 0) {
-          console.error('❌ No buttons found! Grid HTML:', grid.innerHTML.slice(0, 200));
-          return;
-        }
-
-        activityButtons.forEach((btn, idx) => {
-          const activityId = btn.dataset.activityId;
-          console.log(`🔗 Binding button ${idx + 1}: ${activityId}`);
-
-          btn.addEventListener('click', async (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            console.log(`🎯 CLICK! Button clicked: ${activityId}`);
-            if (activityId) {
-              await logBreak(activityId);
-            }
-          });
-
-          console.log(`✅ Click listener attached to button ${idx + 1}`);
-        });
-      }, 50);
-
-      // Helper to snooze break
-      const performSnooze = async () => {
-        const select = document.getElementById('snoozeTimeSelect');
-        const mins = parseInt(select?.value || '10');
-        try {
-          await fetch('/snooze-break-reminder', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ minutes: mins })
-          });
-        } catch (err) {
-          console.error("Error snoozing break:", err);
-        } finally {
-          closeWindow();
-        }
-      };
-
-      // Bind Snooze handler with proper event handling
-      const snoozeBtn = document.getElementById('btnSnooze');
-      snoozeBtn.addEventListener('click', async (e) => {
-        // Only trigger snooze if click target is the button itself, not the select
-        if (e.target.tagName === 'SELECT' || e.target.tagName === 'OPTION') return;
-        if (e.target.closest('.snooze-select')) return;
-        await performSnooze();
-      });
-
-      // Make select immediately responsive
-      const select = document.getElementById('snoozeTimeSelect');
-      if (select) {
-        select.addEventListener('click', (e) => {
-          e.stopPropagation();
-        }, true); // Use capture phase
-        select.addEventListener('change', (e) => {
-          e.stopPropagation();
-        }, true); // Use capture phase
-        // Optional: Auto-submit on change for UX
-        select.addEventListener('change', async () => {
-          // Allow slight delay for user to see their selection
-          setTimeout(performSnooze, 200);
-        });
-      }
-
+      console.log('✅ Grid rendered successfully');
       sendHeightToNative();
     }
+
+    // Global click handlers
+    window.handleActivityClick = async function(activityId) {
+      console.log(`🎯 Activity clicked: ${activityId}`);
+      await logBreak(activityId);
+    };
+
+    window.handleSnoozeClick = async function() {
+      console.log('🎯 Snooze clicked');
+      const select = document.getElementById('snoozeTimeSelect');
+      const mins = parseInt(select?.value || '10');
+      try {
+        await fetch('/snooze-break-reminder', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ minutes: mins })
+        });
+        console.log('✅ Snooze sent');
+      } catch (err) {
+        console.error("❌ Error snoozing:", err);
+      } finally {
+        closeWindow();
+      }
+    };
 
     document.getElementById('btnDismiss').addEventListener('click', async () => {
       try {
