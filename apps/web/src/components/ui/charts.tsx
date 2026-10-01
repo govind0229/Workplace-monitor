@@ -115,7 +115,6 @@ export function TrendBarChart({
             {new Date(`${data[hover].date}T00:00:00Z`).toLocaleDateString("en", {
               month: "short",
               day: "numeric",
-              timeZone: "UTC",
             })}
           </span>
         </div>

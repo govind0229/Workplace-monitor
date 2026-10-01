@@ -472,13 +472,20 @@
       const grid = document.getElementById('dynamicBreakGrid');
       const selectedIds = JSON.parse(localStorage.getItem('wbSelected') || '["lunch","water","stretch_walk","breathe"]');
 
+      if (!window.wellbeingActivities || !Array.isArray(window.wellbeingActivities)) {
+        console.error('❌ wellbeingActivities not loaded!');
+        grid.innerHTML = '<p style="color: var(--danger); text-align: center; padding: 20px;">Error loading activities. Please reload.</p>';
+        return;
+      }
+
       let html = '';
       const activityIds = [];
 
       selectedIds.forEach(id => {
-        const act = wellbeingActivities.find(a => a.id === id);
+        const act = window.wellbeingActivities.find(a => a.id === id);
         if (act) {
            activityIds.push(act.id);
+           console.log(`✅ Added activity: ${act.id} - ${act.title}`);
            html += `
              <button class="break-action-card dynamic-card" data-activity-id="${act.id}" style="--hover-color: ${act.color}">
                <div class="action-emoji">${act.svgIcon}</div>
@@ -487,6 +494,8 @@
                </div>
              </button>
            `;
+        } else {
+          console.warn(`⚠️ Activity not found: ${id}`);
         }
       });
 
@@ -507,11 +516,20 @@
       `;
 
       grid.innerHTML = html;
+      console.log(`✅ Grid HTML updated with ${activityIds.length} activities`);
 
       // Bind activity button handlers using event delegation
-      grid.querySelectorAll('.break-action-card:not(#btnSnooze)').forEach(btn => {
-        btn.addEventListener('click', async () => {
-          const activityId = btn.dataset.activityId;
+      const activityButtons = grid.querySelectorAll('.break-action-card:not(#btnSnooze)');
+      console.log(`📌 Found ${activityButtons.length} activity buttons to bind`);
+
+      activityButtons.forEach((btn, idx) => {
+        const activityId = btn.dataset.activityId;
+        console.log(`🔗 Binding button ${idx + 1}: ${activityId}`);
+
+        btn.addEventListener('click', async (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          console.log(`🎯 Button clicked: ${activityId}`);
           if (activityId) {
             await logBreak(activityId);
           }

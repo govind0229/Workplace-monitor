@@ -27,7 +27,7 @@ export function formatAgo(iso: string | null | undefined, now: number = Date.now
 }
 
 export function weekdayShort(dateStr: string): string {
-  return new Date(`${dateStr}T00:00:00Z`).toLocaleDateString("en", { weekday: "short", timeZone: "UTC" });
+  return new Date(`${dateStr}T00:00:00Z`).toLocaleDateString("en", { weekday: "short" });
 }
 
 export function formatDate(iso: string | null | undefined, withTime = false): string {
