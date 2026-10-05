@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Break Popup Test</title>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="light dark">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #8b5cf6;
+      --secondary: #10b981;
+      --container-bg: rgba(20, 20, 30, 0.93);
+      --surface: rgba(255, 255, 255, 0.02);
+      --surface-hover: rgba(255, 255, 255, 0.05);
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #fafafa;
+      --text-dim: #a1a1aa;
+      --radius: 16px;
+      --shadow: 0 16px 36px rgba(0, 0, 0, 0.5);
+    }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      background: #1a1a2e;
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .popup-container {
+      width: 100%;
+      max-width: 400px;
+      background: var(--container-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+
+    h1 {
+      margin: 0 0 20px 0;
+      font-size: 1.3rem;
+      text-align: center;
+    }
+
+    .break-actions-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .break-action-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      cursor: pointer;
+      color: inherit;
+      outline: none;
+      transition: all 0.25s ease;
+      font-family: inherit;
+      font-size: 1rem;
+    }
+
+    .break-action-card:hover {
+      background: var(--surface-hover);
+      transform: translateY(-3px);
+      border-color: var(--secondary);
+    }
+
+    .action-emoji {
+      font-size: 2rem;
+    }
+
+    .action-title {
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    .test-info {
+      background: rgba(59, 130, 246, 0.15);
+      border: 1px solid rgba(59, 130, 246, 0.4);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 20px;
+      font-size: 0.9rem;
+      color: #93c5fd;
+    }
+
+    .test-log {
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 0.75rem;
+      max-height: 120px;
+      overflow-y: auto;
+      font-family: 'Courier New', monospace;
+      color: #10b981;
+    }
+
+    .test-log div {
+      padding: 2px 0;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <div class="popup-container">
+    <div class="test-info">
+      ✅ Break Popup Test<br>
+      Click any activity button to test responsiveness
+    </div>
+
+    <h1>☕ Time for a Break!</h1>
+
+    <div class="break-actions-grid" id="dynamicBreakGrid"></div>
+
+    <div class="test-log" id="testLog">
+      <div>Initializing...</div>
+    </div>
+  </div>
+
+  <script>
+    // Activities from shared-activities.js
+    window.wellbeingActivities = [
+      { id: 'lunch', title: 'Lunch Break', color: '#10b981', emoji: '🍽️' },
+      { id: 'water', title: 'Drink Water', color: '#3b82f6', emoji: '💧' },
+      { id: 'stretch_walk', title: 'Stand & Stretch', color: '#7c3aed', emoji: '🤸' },
+      { id: 'breathe', title: 'Breathe Deep', color: '#ef4444', emoji: '🫁' },
+      { id: 'walk', title: 'Go For a Walk', color: '#d97706', emoji: '🚶' },
+      { id: 'focus', title: 'Focus Session', color: '#0891b2', emoji: '⚡' }
+    ];
+
+    const selectedIds = ['lunch', 'water', 'stretch_walk', 'breathe'];
+    const grid = document.getElementById('dynamicBreakGrid');
+    const testLog = document.getElementById('testLog');
+    let logLines = [];
+
+    function log(msg) {
+      const time = new Date().toLocaleTimeString();
+      logLines.unshift(`${time} ${msg}`);
+      if (logLines.length > 8) logLines.pop();
+      testLog.innerHTML = logLines.map(l => `<div>${l}</div>`).join('');
+    }
+
+    // Global click handlers
+    window.handleActivityClick = function(activityId) {
+      const act = window.wellbeingActivities.find(a => a.id === activityId);
+      console.log('✅ CLICKED:', activityId);
+      log(`✅ Clicked: ${act.title}`);
+
+      // Simulate sending
+      setTimeout(() => {
+        log(`📤 Breaking for: ${act.title}`);
+        setTimeout(() => {
+          log('✨ Break logged to backend');
+        }, 500);
+      }, 300);
+    };
+
+    // Render activities
+    log('🚀 Rendering activities...');
+
+    selectedIds.forEach(id => {
+      const act = window.wellbeingActivities.find(a => a.id === id);
+      if (act) {
+        const button = document.createElement('button');
+        button.className = 'break-action-card';
+        button.onclick = () => handleActivityClick(act.id);
+        button.innerHTML = `
+          <div class="action-emoji">${act.emoji}</div>
+          <div class="action-title">${act.title}</div>
+        `;
+        grid.appendChild(button);
+      }
+    });
+
+    log(`✅ Ready! ${selectedIds.length} activities loaded`);
+    log('🎯 Try clicking a button →');
+  </script>
+</body>
+</html>

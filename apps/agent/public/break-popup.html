@@ -506,9 +506,8 @@
         if (act) {
           renderedCount++;
           const emoji = act.emoji || '❓';
-          const onClick = `handleActivityClick('${act.id}')`;
           html += `
-            <button class="break-action-card dynamic-card" onclick="${onClick}" style="--hover-color: ${act.color}">
+            <button class="break-action-card dynamic-card" data-activity-id="${act.id}" style="--hover-color: ${act.color}">
               <div class="action-emoji">${emoji}</div>
               <div class="action-content">
                 <span class="action-title">${escapeHtml(act.title)}</span>
@@ -522,7 +521,7 @@
       if (renderedCount === 0) {
         console.error('❌ No activities rendered! Using fallback...');
         html = `
-          <button class="break-action-card dynamic-card" onclick="handleActivityClick('break')" style="--hover-color: #10b981">
+          <button class="break-action-card dynamic-card" data-activity-id="break" style="--hover-color: #10b981">
             <div class="action-emoji">☕</div>
             <div class="action-content">
               <span class="action-title">Take a Break</span>
@@ -532,11 +531,11 @@
       }
 
       html += `
-        <button class="break-action-card snooze-card" onclick="handleSnoozeClick()" style="cursor: pointer;">
+        <button class="break-action-card snooze-card" id="snoozeBtn" style="cursor: pointer;">
           <div class="action-emoji">⏰</div>
           <div class="action-content">
             <span class="action-title">Snooze</span>
-            <select id="snoozeTimeSelect" class="snooze-select" onclick="event.stopPropagation()">
+            <select id="snoozeTimeSelect" class="snooze-select">
               <option value="5">5m</option>
               <option value="10" selected>10m</option>
               <option value="15">15m</option>
@@ -550,16 +549,36 @@
       console.log(`📝 Rendering ${renderedCount} activities...`);
       grid.innerHTML = html;
       console.log('✅ Grid rendered successfully');
+
+      // Attach event listeners AFTER rendering
+      grid.querySelectorAll('.break-action-card').forEach(btn => {
+        if (btn.id === 'snoozeBtn') {
+          btn.addEventListener('click', (e) => {
+            if (e.target.tagName !== 'SELECT' && e.target.tagName !== 'OPTION') {
+              handleSnoozeClick();
+            }
+          });
+        } else {
+          btn.addEventListener('click', () => {
+            const activityId = btn.dataset.activityId;
+            if (activityId) {
+              handleActivityClick(activityId);
+            }
+          });
+        }
+      });
+
+      console.log('✅ Event listeners attached to all buttons');
       sendHeightToNative();
     }
 
     // Global click handlers
-    window.handleActivityClick = async function(activityId) {
+    async function handleActivityClick(activityId) {
       console.log(`🎯 Activity clicked: ${activityId}`);
       await logBreak(activityId);
-    };
+    }
 
-    window.handleSnoozeClick = async function() {
+    async function handleSnoozeClick() {
       console.log('🎯 Snooze clicked');
       const select = document.getElementById('snoozeTimeSelect');
       const mins = parseInt(select?.value || '10');
@@ -575,7 +594,7 @@
       } finally {
         closeWindow();
       }
-    };
+    }
 
     document.getElementById('btnDismiss').addEventListener('click', async () => {
       try {

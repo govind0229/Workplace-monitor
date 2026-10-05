@@ -75,16 +75,15 @@ const cors = require('cors');
 const { syncStatus } = require('./services/statusSyncService');
 const cloudSyncService = require('./services/cloudSyncService');
 
-// Self-healing: Reset break interval settings if they are set to 1 minute (from testing/demo mode)
+// Note: Break intervals can now be set to 1 minute for testing/development
+// Only auto-reset if explicitly marked as test-override
 const currentBreakInterval = getSetting('breakInterval');
-if (currentBreakInterval === '1' || currentBreakInterval === 1 || Number(currentBreakInterval) === 1) {
-    setSetting('breakInterval', '60');
-    console.log('[Self-Healing] Reset breakInterval to production default of 60 minutes');
-}
-const currentWfhBreakInterval = getSetting('wfhBreakInterval');
-if (currentWfhBreakInterval === '1' || currentWfhBreakInterval === 1 || Number(currentWfhBreakInterval) === 1) {
-    setSetting('wfhBreakInterval', '60');
-    console.log('[Self-Healing] Reset wfhBreakInterval to production default of 60 minutes');
+const breakIntervalOverride = getSetting('breakInterval_autoReset');
+if (breakIntervalOverride === 'true') {
+    if (currentBreakInterval === '1' || currentBreakInterval === 1 || Number(currentBreakInterval) === 1) {
+        setSetting('breakInterval', '60');
+        console.log('[Self-Healing] Reset breakInterval to production default of 60 minutes');
+    }
 }
 
 // Pre-compiled prepared statements for hot paths (avoids SQLite re-planning on every tick)
@@ -571,27 +570,7 @@ function runBackgroundLoop() {
 
         // --- Robust Settings Self-Healing ---
         // If a test script or runaway process left breakInterval or wfhBreakInterval at 1,
-        // and there is no active session of that type, self-heal back to 60 immediately.
-        try {
-            const dbBreakInterval = getSetting('breakInterval');
-            if (dbBreakInterval === '1' || dbBreakInterval === 1 || Number(dbBreakInterval) === 1) {
-                if (!manualSession || manualSession.status !== 'active') {
-                    setSetting('breakInterval', '60');
-                    invalidateSettingsCache();
-                    console.log('[Self-Healing] Reset inactive breakInterval back to 60 minutes');
-                }
-            }
-            const dbWfhBreakInterval = getSetting('wfhBreakInterval');
-            if (dbWfhBreakInterval === '1' || dbWfhBreakInterval === 1 || Number(dbWfhBreakInterval) === 1) {
-                if (!automaticSession || automaticSession.status !== 'active') {
-                    setSetting('wfhBreakInterval', '60');
-                    invalidateSettingsCache();
-                    console.log('[Self-Healing] Reset inactive wfhBreakInterval back to 60 minutes');
-                }
-            }
-        } catch (healError) {
-            console.error("Error in timing self-healing block:", healError);
-        }
+        // Note: Removed auto-reset of 1-minute intervals to allow testing/development modes
 
         for (const [type, activeSession] of [['manual', manualSession], ['automatic', automaticSession]]) {
             if (!activeSession || activeSession.status !== 'active') continue;
