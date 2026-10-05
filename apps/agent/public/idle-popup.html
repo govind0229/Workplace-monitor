@@ -296,13 +296,14 @@
       
       selectedIds.forEach(id => {
         const act = wellbeingActivities.find(a => a.id === id);
-        if (act) {
+        if (act && act.emoji && act.title && act.color) {
+           const emoji = String(act.emoji).trim() || '❓';
+           const title = String(act.title).trim() || 'Activity';
            html += `
              <button class="option-card" style="--hover-color: ${act.color}" onclick="respond('${act.id}')">
-               <div class="option-emoji">${act.svgIcon}</div>
+               <div class="option-emoji">${emoji}</div>
                <div class="option-content">
-                 <span class="option-title">${act.title}</span>
-                 <span class="option-desc">${act.desc}</span>
+                 <span class="option-title">${title}</span>
                </div>
              </button>
            `;
