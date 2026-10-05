@@ -37,6 +37,7 @@ interface NavItem {
 const NAV: NavItem[] = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard, adminOnly: true },
   { href: "/dashboard/me", label: "My activity", icon: User },
+  { href: "/dashboard/profile", label: "Profile", icon: User },
   { href: "/dashboard/users", label: "People", icon: Users, adminOnly: true },
   { href: "/dashboard/users/manage", label: "Manage users", icon: Users, adminOnly: true },
   { href: "/dashboard/agents", label: "Agents", icon: MonitorSmartphone, adminOnly: true },
