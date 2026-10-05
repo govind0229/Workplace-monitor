@@ -7,6 +7,14 @@ import AVFoundation
 import UniformTypeIdentifiers
 import IOKit.pwr_mgt
 
+extension NSImage {
+    func jpegRepresentation(compressionFactor: CGFloat) -> Data? {
+        guard let tiff = self.tiffRepresentation,
+              let bitmap = NSBitmapImageRep(data: tiff) else { return nil }
+        return bitmap.representation(using: .jpeg, properties: [.compressionFactor: compressionFactor])
+    }
+}
+
 // MARK: - App Delegate
 class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     var menuBarUtility: MenuBarUtility!
@@ -163,11 +171,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         // Show banner even when app is in foreground
-        if #available(macOS 11.0, *) {
-            completionHandler([.banner, .sound])
-        } else {
-            completionHandler([.alert, .sound])
-        }
+        completionHandler([.banner, .sound])
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -328,6 +332,7 @@ class DashboardWindowController: NSObject, NSWindowDelegate, WKNavigationDelegat
         config.userContentController.add(self, name: "requestStatus")
         config.userContentController.add(self, name: "downloadFile")
         config.userContentController.add(self, name: "consoleLog")
+        config.userContentController.add(self, name: "openImagePicker")
         
         // CRITICAL: Force clear WKWebView internal caches (Memory/Disk) on every launch
         let dataStore = WKWebsiteDataStore.default()
@@ -506,6 +511,29 @@ class DashboardWindowController: NSObject, NSWindowDelegate, WKNavigationDelegat
         completionHandler(response == .alertFirstButtonReturn)
     }
 
+    // MARK: - WKUIDelegate: File picker for <input type="file">
+    func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
+        print("[FileInput] runOpenPanelWith called")
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = parameters.allowsMultipleSelection
+        panel.allowedContentTypes = [.image]
+        if let win = self.window {
+            panel.beginSheetModal(for: win) { response in
+                print("[FileInput] Panel response: \(response == .OK ? "OK" : "cancel"), urls: \(panel.urls.count)")
+                completionHandler(response == .OK ? panel.urls : nil)
+            }
+        } else {
+            panel.makeKeyAndOrderFront(nil)
+            panel.begin { response in
+                print("[FileInput] Panel response (float): \(response == .OK ? "OK" : "cancel")")
+                completionHandler(response == .OK ? panel.urls : nil)
+            }
+        }
+    }
+
     // MARK: - WKScriptMessageHandler
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         if message.name == "requestLocation" {
@@ -589,7 +617,86 @@ class DashboardWindowController: NSObject, NSWindowDelegate, WKNavigationDelegat
                let msg = dict["message"] as? String {
                 print("[Console] [\(type.uppercased())] \(msg)")
             }
+        } else if message.name == "openImagePicker" {
+            DispatchQueue.main.async {
+                NSApp.activate(ignoringOtherApps: true)
+                let panel = NSOpenPanel()
+                panel.canChooseFiles = true
+                panel.canChooseDirectories = false
+                panel.allowsMultipleSelection = false
+                panel.allowedContentTypes = [.image]
+
+                let processImage: (URL) -> Void = { [weak self] url in
+                    guard let self = self else { return }
+                    do {
+                        let rawData = try Data(contentsOf: url)
+                        var jpegData: Data
+                        if let nsImg = NSImage(data: rawData),
+                           let resized = self.resizeImage(nsImg, maxDimension: 512),
+                           let j = resized.jpegRepresentation(compressionFactor: 0.8) {
+                            jpegData = j
+                        } else {
+                            jpegData = rawData
+                        }
+                        let base64 = jpegData.base64EncodedString()
+                        let dataUrl = "data:image/jpeg;base64,\(base64)"
+                        print("[Bridge] Image ready, base64 length: \(base64.count)")
+                        let escapedName = url.lastPathComponent
+                            .replacingOccurrences(of: "\\", with: "\\\\")
+                            .replacingOccurrences(of: "'", with: "\\'")
+                        // evaluateJavaScript MUST run on main thread
+                        // Use JSON encoding to safely pass the data URL (handles any special chars)
+                        guard let jsonData = try? JSONSerialization.data(withJSONObject: ["d": dataUrl, "n": url.lastPathComponent]),
+                              let jsonStr = String(data: jsonData, encoding: .utf8) else {
+                            print("[Bridge] JSON serialization failed")
+                            return
+                        }
+                        let js = "(function(){var p=\(jsonStr);if(window.__onImagePickerResult){window.__onImagePickerResult(p.d,p.n);}else{console.error('[Bridge] __onImagePickerResult not defined');}})();"
+                        DispatchQueue.main.async { [weak self] in
+                            guard let self = self else { return }
+                            self.webView?.evaluateJavaScript(js) { _, err in
+                                if let err = err { print("[Bridge] evaluateJavaScript error: \(err)") }
+                                else { print("[Bridge] __onImagePickerResult called successfully") }
+                            }
+                        }
+                    } catch {
+                        print("[Bridge] Error reading image: \(error.localizedDescription)")
+                    }
+                }
+
+                if let window = self.window {
+                    panel.beginSheetModal(for: window) { response in
+                        guard response == .OK, let url = panel.url else {
+                            self.webView?.evaluateJavaScript("window.__onImagePickerCancel && window.__onImagePickerCancel()") { _, _ in }
+                            return
+                        }
+                        DispatchQueue.global(qos: .userInitiated).async { processImage(url) }
+                    }
+                } else {
+                    panel.begin { response in
+                        guard response == .OK, let url = panel.url else {
+                            self.webView?.evaluateJavaScript("window.__onImagePickerCancel && window.__onImagePickerCancel()") { _, _ in }
+                            return
+                        }
+                        DispatchQueue.global(qos: .userInitiated).async { processImage(url) }
+                    }
+                }
+            }
         }
+    }
+
+    func resizeImage(_ image: NSImage, maxDimension: CGFloat) -> NSImage? {
+        let origSize = image.size
+        guard origSize.width > 0, origSize.height > 0 else { return nil }
+        let scale = min(maxDimension / origSize.width, maxDimension / origSize.height, 1.0)
+        let newSize = CGSize(width: origSize.width * scale, height: origSize.height * scale)
+        let result = NSImage(size: newSize)
+        result.lockFocus()
+        image.draw(in: CGRect(origin: .zero, size: newSize),
+                   from: CGRect(origin: .zero, size: origSize),
+                   operation: .copy, fraction: 1.0)
+        result.unlockFocus()
+        return result
     }
 
     func sendLocationToWeb(_ location: CLLocation) {
@@ -1492,13 +1599,8 @@ extension MenuBarUtility: CLLocationManagerDelegate {
     }
     
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        let status: CLAuthorizationStatus
-        if #available(macOS 11.0, *) {
-            status = manager.authorizationStatus
-        } else {
-            status = CLLocationManager.authorizationStatus()
-        }
-        
+        let status = manager.authorizationStatus
+
         print("[Location] Native Authorization Changed: \(status.rawValue)")
         if status == .authorizedAlways {
             manager.startUpdatingLocation()
