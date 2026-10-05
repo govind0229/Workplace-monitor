@@ -113,6 +113,9 @@ db.exec(`
 try { db.exec("ALTER TABLE users ADD COLUMN avatar_url TEXT DEFAULT NULL"); } catch(e){}
 try { db.exec("ALTER TABLE users ADD COLUMN break_interval_override INTEGER DEFAULT NULL"); } catch(e){}
 try { db.exec("ALTER TABLE users ADD COLUMN enforce_screen_lock_override INTEGER DEFAULT NULL"); } catch(e){}
+try { db.exec("ALTER TABLE users ADD COLUMN phone TEXT DEFAULT NULL"); } catch(e){}
+try { db.exec("ALTER TABLE users ADD COLUMN department TEXT DEFAULT NULL"); } catch(e){}
+try { db.exec("ALTER TABLE users ADD COLUMN job_title TEXT DEFAULT NULL"); } catch(e){}
 try { db.exec("ALTER TABLE tenants ADD COLUMN office_wifi_ssid TEXT DEFAULT NULL"); } catch(e){}
 try { db.exec("ALTER TABLE tenants ADD COLUMN office_latitude REAL DEFAULT NULL"); } catch(e){}
 try { db.exec("ALTER TABLE tenants ADD COLUMN office_longitude REAL DEFAULT NULL"); } catch(e){}
@@ -169,7 +172,8 @@ if (tenantCount === 0) {
 function getUserFromToken(token) {
     if (!token) return null;
     try {
-        const payload = JSON.parse(Buffer.from(token, 'base64').toString('utf-8'));
+        const raw = token.startsWith('Bearer ') ? token.slice(7) : token;
+        const payload = JSON.parse(Buffer.from(raw, 'base64').toString('utf-8'));
         return db.prepare('SELECT * FROM users WHERE id = ?').get(payload.id);
     } catch {
         return null;
@@ -293,7 +297,7 @@ app.post('/api/auth/login', (req, res) => {
         db.prepare("UPDATE users SET status = 'active', last_seen = datetime('now') WHERE id = ?").run(user.id);
         res.json({
             token,
-            user: { id: user.id, email: user.email, name: user.name, role: user.role, avatar_url: user.avatar_url || '' }
+            user: { id: user.id, email: user.email, name: user.name, role: user.role, avatar_url: user.avatar_url || '', phone: user.phone || '', department: user.department || '', job_title: user.job_title || '' }
         });
     } catch (err) {
         res.status(500).json({ error: err.message });
@@ -305,7 +309,8 @@ app.get('/api/policies', (req, res) => {
     const token = req.headers.authorization;
     if (!token) return res.status(401).json({ error: 'Unauthorized' });
     try {
-        const userPayload = JSON.parse(Buffer.from(token, 'base64').toString('utf-8'));
+        const raw = token.startsWith('Bearer ') ? token.slice(7) : token;
+        const userPayload = JSON.parse(Buffer.from(raw, 'base64').toString('utf-8'));
         const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userPayload.id);
         if (!user) return res.status(401).json({ error: 'Invalid token' });
         const policy = db.prepare('SELECT * FROM policies WHERE tenant_id = ?').get(user.tenant_id);
@@ -342,7 +347,8 @@ app.post('/api/sync', (req, res) => {
     if (!token) return res.status(401).json({ error: 'Unauthorized' });
 
     try {
-        const userPayload = JSON.parse(Buffer.from(token, 'base64').toString('utf-8'));
+        const raw = token.startsWith('Bearer ') ? token.slice(7) : token;
+        const userPayload = JSON.parse(Buffer.from(raw, 'base64').toString('utf-8'));
         const userId = userPayload.id;
         const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
         if (!user) return res.status(401).json({ error: 'Invalid token: user not found' });
@@ -817,16 +823,16 @@ app.put('/api/profile', (req, res) => {
     const user = getUserFromToken(token);
     if (!user) return res.status(401).json({ error: 'Unauthorized. Employee login required.' });
 
-    let { password, avatar_url } = req.body;
+    let { password, avatar_url, name, phone, department, job_title } = req.body;
     try {
         if (password) {
-            db.prepare('UPDATE users SET password = ?, avatar_url = ? WHERE id = ?')
-                .run(password, avatar_url || '', user.id);
+            db.prepare('UPDATE users SET name = ?, password = ?, avatar_url = ?, phone = ?, department = ?, job_title = ? WHERE id = ?')
+                .run(name || user.name, password, avatar_url || '', phone || null, department || null, job_title || null, user.id);
         } else {
-            db.prepare('UPDATE users SET avatar_url = ? WHERE id = ?')
-                .run(avatar_url || '', user.id);
+            db.prepare('UPDATE users SET name = ?, avatar_url = ?, phone = ?, department = ?, job_title = ? WHERE id = ?')
+                .run(name || user.name, avatar_url || '', phone || null, department || null, job_title || null, user.id);
         }
-        res.json({ success: true, avatar_url });
+        res.json({ success: true, avatar_url, name: name || user.name, phone, department, job_title });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }

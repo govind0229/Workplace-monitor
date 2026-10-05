@@ -6,7 +6,17 @@ pkill -f "mac_utility" || true
 pkill -f "WorkingHours" || true
 
 echo "Building mac_utility for development..."
-swiftc mac_utility.swift -framework WebKit -o mac_utility 2>/dev/null
+swiftc mac_utility.swift -o mac_utility \
+  -framework AppKit -framework WebKit \
+  -framework CoreGraphics -framework CoreLocation \
+  -framework UserNotifications -framework AVFoundation \
+  -framework IOKit \
+  -sdk /Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk \
+  -target arm64-apple-macosx15.0 2>&1 | grep -v "warning:"
+if [ $? -ne 0 ]; then
+  echo "ERROR: Swift compilation failed. Check the errors above."
+  exit 1
+fi
 
 # Build a minimal .app bundle so macOS grants Location permissions
 DEV_APP="dev_build/WorkingHours.app"

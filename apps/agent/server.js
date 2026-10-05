@@ -275,7 +275,8 @@ app.use(helmet({
     crossOriginEmbedderPolicy: false
 }));
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '50mb' }));
+app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
 const { getCloudApiUrl } = cloudSyncService;
 
@@ -296,10 +297,13 @@ app.post('/api/local/auth', async (req, res) => {
             setSetting('user_name', data.user.name);
             setSetting('user_role', data.user.role);
             setSetting('user_avatar', data.user.avatar_url || '');
-            // Trigger sync and policy pulls immediately
-            await cloudSyncService.pullPolicies();
-            await cloudSyncService.syncData();
+            setSetting('user_phone', data.user.phone || '');
+            setSetting('user_department', data.user.department || '');
+            setSetting('user_job_title', data.user.job_title || '');
             res.json({ success: true, user: data.user });
+            // Trigger sync and policy pulls in background (non-blocking)
+            cloudSyncService.pullPolicies().catch(() => {});
+            cloudSyncService.syncData().catch(() => {});
         } else {
             const errData = await response.json();
             res.status(response.status).json({ error: errData.error || 'Login failed' });
@@ -311,10 +315,14 @@ app.post('/api/local/auth', async (req, res) => {
 
 app.post('/api/local/logout', (req, res) => {
     setSetting('auth_token', '');
+    setSetting('auth_expired', '0');
     setSetting('user_email', '');
     setSetting('user_name', '');
     setSetting('user_role', '');
     setSetting('user_avatar', '');
+    setSetting('user_phone', '');
+    setSetting('user_department', '');
+    setSetting('user_job_title', '');
     setSetting('policy_is_enforced', '0');
     res.json({ success: true });
 });
@@ -335,7 +343,10 @@ app.get('/api/local/status', (req, res) => {
             email: getSetting('user_email'),
             name: getSetting('user_name'),
             role: getSetting('user_role'),
-            avatar_url: getSetting('user_avatar')
+            avatar_url: getSetting('user_avatar'),
+            phone: getSetting('user_phone'),
+            department: getSetting('user_department'),
+            job_title: getSetting('user_job_title')
         }
     });
 });
@@ -343,7 +354,7 @@ app.get('/api/local/status', (req, res) => {
 app.put('/api/local/profile', async (req, res) => {
     const token = getSetting('auth_token');
     if (!token) return res.status(401).json({ error: 'Unauthorized' });
-    const { avatar_url, password } = req.body;
+    const { avatar_url, password, name, phone, department, job_title } = req.body;
     try {
         const response = await fetch(`${getCloudApiUrl()}/api/profile`, {
             method: 'PUT',
@@ -351,13 +362,15 @@ app.put('/api/local/profile', async (req, res) => {
                 'Content-Type': 'application/json',
                 'Authorization': `Bearer ${token}`
             },
-            body: JSON.stringify({ avatar_url, password })
+            body: JSON.stringify({ avatar_url, password, name, phone, department, job_title })
         });
         const data = await response.json();
         if (response.ok) {
-            if (avatar_url) {
-                setSetting('user_avatar', avatar_url);
-            }
+            if (avatar_url) setSetting('user_avatar', avatar_url);
+            if (name) setSetting('user_name', name);
+            if (phone !== undefined) setSetting('user_phone', phone || '');
+            if (department !== undefined) setSetting('user_department', department || '');
+            if (job_title !== undefined) setSetting('user_job_title', job_title || '');
             res.json(data);
         } else {
             res.status(response.status).json(data);

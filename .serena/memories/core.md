@@ -3,15 +3,24 @@
 Top-level entry point for the Workplace-monitor multi-tenant productivity and wellness tracking application.
 
 ## Project Structure
-- Client Application (Desktop agent and local dashboard):
-  - Local backend: `server.js` (modularized with `routes/settings.js`, `routes/projects.js`)
-  - Local SQLite database layer: `db.js` (utilizes WAL mode)
-  - UI Front-end: `/public` directory (`index.html`, `app.js`, `style.css`, `wellbeing.js`)
+- Client Application (Desktop agent and local dashboard) — lives under `apps/agent/`:
+  - Local backend: `apps/agent/server.js` (modularized with `routes/settings.js`, `routes/projects.js`)
+  - Controllers layer: `apps/agent/controllers/`
+  - Services layer: `apps/agent/services/`
+  - Local SQLite database layer: `apps/agent/db.js` (WAL mode)
+  - UI Front-end: `apps/agent/public/` (`index.html`, `app.js`, `style.css`, `wellbeing.js`, `profile.html`, `profile.js`)
   - Native tracking utilities:
-    - macOS: `mac_utility.swift`
-    - Windows: `win_utility/` (C# .NET Core app)
-- Central Cloud SaaS Server:
-  - Central backend: `cloud/server.js` (serves multi-tenant SQLite database, API endpoints, Admin Console portal)
+    - macOS: `apps/agent/mac_utility.swift` (compiled to `mac_utility`)
+    - Windows: `apps/agent/win_utility/` (C# .NET Core app)
+  - Launcher: `apps/agent/start.sh`
+- Central Cloud SaaS Server — lives under `apps/agent/cloud/`:
+  - Central backend: `apps/agent/cloud/server.js` (multi-tenant SQLite, API endpoints, Admin Console portal)
+
+## Key Features
+- Profile management: dedicated `profile.html` / `profile.js` page (moved from main dashboard)
+- Wellbeing / break system: `wellbeing.js` with emoji-based activity picker, break popup, reminder intervals
+- Scheduled working hours: `active_hours_start` / `active_hours_end` per tenant; overtime calculated dynamically
+- macOS tracking: Swift utility (`mac_utility.swift`), #DeprecatedDeclaration warnings resolved
 
 ## Core Invariants
 - Multi-tenancy must be strictly enforced via `tenant_id` database scope isolation.
