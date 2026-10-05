@@ -501,19 +501,23 @@
       let renderedCount = 0;
 
       selectedIds.forEach(id => {
-        const act = window.wellbeingActivities.find(a => a.id === id);
-        if (act) {
+        const act = window.wellbeingActivities?.find(a => a.id === id);
+        if (act && act.emoji && act.title && act.color) {
           renderedCount++;
-          const emoji = act.emoji || '❓';
+          const emoji = String(act.emoji).trim() || '❓';
+          const title = escapeHtml(String(act.title).trim() || 'Activity');
+          const color = String(act.color).trim() || '#10b981';
           html += `
-            <button class="break-action-card dynamic-card" data-activity-id="${act.id}" style="--hover-color: ${act.color}">
+            <button class="break-action-card dynamic-card" data-activity-id="${act.id}" style="--hover-color: ${color}">
               <div class="action-emoji">${emoji}</div>
               <div class="action-content">
-                <span class="action-title">${escapeHtml(act.title)}</span>
+                <span class="action-title">${title}</span>
               </div>
             </button>
           `;
-          console.log(`✅ ${renderedCount}. Added: ${act.id}`);
+          console.log(`✅ ${renderedCount}. Added: ${act.id} - ${title}`);
+        } else {
+          console.warn(`⚠️ Skipping activity ${id} - missing emoji or title`);
         }
       });
 
@@ -550,24 +554,33 @@
       console.log('✅ Grid rendered successfully');
 
       // Attach event listeners AFTER rendering
-      grid.querySelectorAll('.break-action-card').forEach(btn => {
-        if (btn.id === 'snoozeBtn') {
+      const allButtons = grid.querySelectorAll('.break-action-card');
+      console.log(`📌 Found ${allButtons.length} buttons to attach listeners to`);
+
+      allButtons.forEach((btn, idx) => {
+        const isSnooze = btn.id === 'snoozeBtn';
+        const activityId = btn.dataset.activityId;
+
+        if (isSnooze) {
           btn.addEventListener('click', (e) => {
+            console.log(`🎯 Snooze button clicked (${idx})`);
             if (e.target.tagName !== 'SELECT' && e.target.tagName !== 'OPTION') {
               handleSnoozeClick();
             }
           });
-        } else {
+          console.log(`✅ Listener attached to snooze button`);
+        } else if (activityId) {
           btn.addEventListener('click', () => {
-            const activityId = btn.dataset.activityId;
-            if (activityId) {
-              handleActivityClick(activityId);
-            }
+            console.log(`🎯 Activity button clicked: ${activityId} (${idx})`);
+            handleActivityClick(activityId);
           });
+          console.log(`✅ Listener attached to activity button: ${activityId}`);
+        } else {
+          console.warn(`⚠️ Button has no activity ID: ${btn.outerHTML.slice(0, 100)}`);
         }
       });
 
-      console.log('✅ Event listeners attached to all buttons');
+      console.log(`✅ Event listeners attached to all ${allButtons.length} buttons`);
       sendHeightToNative();
     }
 
