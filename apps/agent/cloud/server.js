@@ -411,6 +411,7 @@ app.post('/api/sync', (req, res) => {
         const user = getUserFromToken(token);
         if (!user) return res.status(401).json({ error: 'Invalid token: user not found' });
         const tenantId = user.tenant_id;
+        const userId = user.id;
         const { sessions, lockEvents, appUsage } = req.body;
 
         if ((sessions && sessions.length > 500) || (lockEvents && lockEvents.length > 500) || (appUsage && appUsage.length > 500)) {
