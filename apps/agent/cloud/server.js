@@ -2080,12 +2080,22 @@ app.get('/admin', (req, res) => {
         <!-- 5b. AUDIT LOG VIEW -->
         <div id="auditView" class="view-pane">
             <div class="card">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:24px;">
                     <div>
                         <h2>Audit Log</h2>
                         <p style="color:var(--text-dim);margin:4px 0 0;font-size:0.85rem;">Recent admin actions on this workspace.</p>
                     </div>
-                    <button onclick="loadAuditLog()" style="background:var(--surface);border:1px solid var(--border);color:var(--text);padding:8px 14px;border-radius:8px;cursor:pointer;font-size:0.85rem;font-weight:600;font-family:inherit;">↻ Refresh</button>
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        <input type="text" id="auditSearchInput" placeholder="🔍 Search log..." oninput="filterAuditLog()" style="background:var(--surface);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:8px;font-size:0.85rem;width:160px;font-family:inherit;outline:none;">
+                        <select id="auditActionFilter" onchange="filterAuditLog()" style="background:var(--surface);border:1px solid var(--border);color:var(--text);padding:8px 10px;border-radius:8px;font-size:0.85rem;font-family:inherit;outline:none;">
+                            <option value="all">All actions</option>
+                            <option value="user_created">User Created</option>
+                            <option value="user_updated">User Updated</option>
+                            <option value="user_deleted">User Deleted</option>
+                            <option value="policy_updated">Policy Updated</option>
+                        </select>
+                        <button onclick="loadAuditLog()" style="background:var(--surface);border:1px solid var(--border);color:var(--text);padding:8px 14px;border-radius:8px;cursor:pointer;font-size:0.85rem;font-weight:600;font-family:inherit;">↻ Refresh</button>
+                    </div>
                 </div>
                 <div id="auditLogWrap">
                     <p style="color:var(--text-dim);text-align:center;padding:24px;">Loading...</p>
@@ -2288,37 +2298,58 @@ app.get('/admin', (req, res) => {
             return Math.floor(diff/86400) + 'd ago';
         }
 
+        const ACTION_LABEL = { user_created:'User Created', user_updated:'User Updated', user_deleted:'User Deleted', policy_updated:'Policy Updated' };
+        window._auditLogData = [];
+
+        function renderAuditRows(rows) {
+            const wrap = document.getElementById('auditLogWrap');
+            if (!rows || rows.length === 0) { wrap.innerHTML = '<p style="color:var(--text-dim);text-align:center;padding:24px;">No matching audit entries.</p>'; return; }
+            let html = '<table style="width:100%;border-collapse:collapse;font-size:0.85rem;">' +
+                '<thead><tr style="border-bottom:2px solid var(--border);text-align:left;">' +
+                '<th style="padding:10px 12px;color:var(--text-dim);font-weight:600;">Time</th>' +
+                '<th style="padding:10px 12px;color:var(--text-dim);font-weight:600;">Admin</th>' +
+                '<th style="padding:10px 12px;color:var(--text-dim);font-weight:600;">Action</th>' +
+                '<th style="padding:10px 12px;color:var(--text-dim);font-weight:600;">Target</th>' +
+                '<th style="padding:10px 12px;color:var(--text-dim);font-weight:600;">Detail</th>' +
+                '</tr></thead><tbody>';
+            rows.forEach(e => {
+                const actionColor = e.action === 'user_deleted' ? 'var(--danger)' : e.action === 'user_created' ? 'var(--secondary)' : 'var(--primary)';
+                html += '<tr style="border-bottom:1px solid var(--border);">' +
+                    '<td style="padding:10px 12px;color:var(--text-dim);white-space:nowrap;">' + timeAgo(e.created_at) + '</td>' +
+                    '<td style="padding:10px 12px;font-weight:600;">' + (e.admin_email || '—') + '</td>' +
+                    '<td style="padding:10px 12px;"><span style="font-size:0.75rem;font-weight:700;padding:2px 8px;border-radius:5px;background:' + actionColor + '22;color:' + actionColor + ';">' + (ACTION_LABEL[e.action] || e.action) + '</span></td>' +
+                    '<td style="padding:10px 12px;color:var(--text-dim);">' + (e.target || '—') + '</td>' +
+                    '<td style="padding:10px 12px;color:var(--text-dim);">' + (e.detail || '—') + '</td>' +
+                    '</tr>';
+            });
+            html += '</tbody></table>';
+            wrap.innerHTML = html;
+        }
+
+        function filterAuditLog() {
+            const q = (document.getElementById('auditSearchInput')?.value || '').toLowerCase().trim();
+            const action = document.getElementById('auditActionFilter')?.value || 'all';
+            let rows = window._auditLogData;
+            if (action !== 'all') rows = rows.filter(e => e.action === action);
+            if (q) rows = rows.filter(e =>
+                (e.admin_email || '').toLowerCase().includes(q) ||
+                (e.target || '').toLowerCase().includes(q) ||
+                (e.detail || '').toLowerCase().includes(q)
+            );
+            renderAuditRows(rows);
+        }
+
         async function loadAuditLog() {
             const token = sessionStorage.getItem('admin_token');
             if (!token) return;
             const wrap = document.getElementById('auditLogWrap');
             wrap.innerHTML = '<p style="color:var(--text-dim);text-align:center;padding:24px;">Loading...</p>';
             try {
-                const res = await fetch('/api/admin/audit?limit=100', { headers: { 'Authorization': token } });
+                const res = await fetch('/api/admin/audit?limit=200', { headers: { 'Authorization': token } });
                 if (!res.ok) { wrap.innerHTML = '<p style="color:var(--danger);text-align:center;padding:24px;">Failed to load audit log.</p>'; return; }
                 const data = await res.json();
-                if (!data.log || data.log.length === 0) { wrap.innerHTML = '<p style="color:var(--text-dim);text-align:center;padding:24px;">No audit entries yet.</p>'; return; }
-                const ACTION_LABEL = { user_created:'User Created', user_deleted:'User Deleted', policy_updated:'Policy Updated' };
-                let html = '<table style="width:100%;border-collapse:collapse;font-size:0.85rem;">' +
-                    '<thead><tr style="border-bottom:2px solid var(--border);text-align:left;">' +
-                    '<th style="padding:10px 12px;color:var(--text-dim);font-weight:600;">Time</th>' +
-                    '<th style="padding:10px 12px;color:var(--text-dim);font-weight:600;">Admin</th>' +
-                    '<th style="padding:10px 12px;color:var(--text-dim);font-weight:600;">Action</th>' +
-                    '<th style="padding:10px 12px;color:var(--text-dim);font-weight:600;">Target</th>' +
-                    '<th style="padding:10px 12px;color:var(--text-dim);font-weight:600;">Detail</th>' +
-                    '</tr></thead><tbody>';
-                data.log.forEach(e => {
-                    const actionColor = e.action === 'user_deleted' ? 'var(--danger)' : e.action === 'user_created' ? 'var(--secondary)' : 'var(--primary)';
-                    html += '<tr style="border-bottom:1px solid var(--border);">' +
-                        '<td style="padding:10px 12px;color:var(--text-dim);white-space:nowrap;">' + timeAgo(e.created_at) + '</td>' +
-                        '<td style="padding:10px 12px;font-weight:600;">' + (e.admin_email || '—') + '</td>' +
-                        '<td style="padding:10px 12px;"><span style="font-size:0.75rem;font-weight:700;padding:2px 8px;border-radius:5px;background:' + actionColor + '22;color:' + actionColor + ';">' + (ACTION_LABEL[e.action] || e.action) + '</span></td>' +
-                        '<td style="padding:10px 12px;color:var(--text-dim);">' + (e.target || '—') + '</td>' +
-                        '<td style="padding:10px 12px;color:var(--text-dim);">' + (e.detail || '—') + '</td>' +
-                        '</tr>';
-                });
-                html += '</tbody></table>';
-                wrap.innerHTML = html;
+                window._auditLogData = data.log || [];
+                filterAuditLog();
             } catch (err) {
                 wrap.innerHTML = '<p style="color:var(--danger);text-align:center;padding:24px;">Error: ' + err.message + '</p>';
             }
