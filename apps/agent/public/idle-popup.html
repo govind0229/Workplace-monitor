@@ -4,7 +4,6 @@
   <meta charset="utf-8">
   <meta name="color-scheme" content="light dark">
   <title>Break Completed</title>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
       --primary: #8b5cf6;
@@ -299,8 +298,9 @@
         if (act && act.emoji && act.title && act.color) {
            const emoji = String(act.emoji).trim() || '❓';
            const title = String(act.title).trim() || 'Activity';
+           // data-id used for event delegation — no inline onclick with interpolated value
            html += `
-             <button class="option-card" style="--hover-color: ${act.color}" onclick="respond('${act.id}')">
+             <button class="option-card" data-respond-id="${act.id.replace(/"/g,'')}" style="--hover-color: ${act.color}">
                <div class="option-emoji">${emoji}</div>
                <div class="option-content">
                  <span class="option-title">${title}</span>
@@ -324,6 +324,11 @@
       }
       
       grid.innerHTML = html;
+      // Delegated handler — avoids inline onclick with interpolated id
+      grid.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-respond-id]');
+        if (btn) respond(btn.dataset.respondId);
+      });
       sendHeightToNative();
     }
 

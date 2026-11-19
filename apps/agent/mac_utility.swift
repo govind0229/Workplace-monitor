@@ -235,7 +235,30 @@ class LocalhostSchemeHandler: NSObject, WKURLSchemeHandler {
         var request = URLRequest(url: realURL)
         request.httpMethod = urlSchemeTask.request.httpMethod ?? "GET"
         request.allHTTPHeaderFields = urlSchemeTask.request.allHTTPHeaderFields
-        request.httpBody = urlSchemeTask.request.httpBody
+        // CRITICAL: In WKWebView custom scheme handlers, httpBody is always nil.
+        // The request body is delivered via httpBodyStream (an InputStream).
+        // Read the stream so POST/PUT payloads are forwarded correctly.
+        if let bodyStream = urlSchemeTask.request.httpBodyStream {
+            bodyStream.open()
+            var bodyData = Data()
+            let bufferSize = 4096
+            let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: bufferSize)
+            while bodyStream.hasBytesAvailable {
+                let bytesRead = bodyStream.read(buffer, maxLength: bufferSize)
+                if bytesRead > 0 {
+                    bodyData.append(buffer, count: bytesRead)
+                } else {
+                    break
+                }
+            }
+            buffer.deallocate()
+            bodyStream.close()
+            if !bodyData.isEmpty {
+                request.httpBody = bodyData
+            }
+        } else {
+            request.httpBody = urlSchemeTask.request.httpBody
+        }
         
         // CRITICAL: Disable Apple OS native caching for localhost requests
         // Without this, the WKWebView will aggressively cache CSS/JS files indefinitely.
@@ -618,7 +641,8 @@ class DashboardWindowController: NSObject, NSWindowDelegate, WKNavigationDelegat
                 print("[Console] [\(type.uppercased())] \(msg)")
             }
         } else if message.name == "openImagePicker" {
-            DispatchQueue.main.async {
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self else { return }
                 NSApp.activate(ignoringOtherApps: true)
                 let panel = NSOpenPanel()
                 panel.canChooseFiles = true
@@ -641,9 +665,6 @@ class DashboardWindowController: NSObject, NSWindowDelegate, WKNavigationDelegat
                         let base64 = jpegData.base64EncodedString()
                         let dataUrl = "data:image/jpeg;base64,\(base64)"
                         print("[Bridge] Image ready, base64 length: \(base64.count)")
-                        let escapedName = url.lastPathComponent
-                            .replacingOccurrences(of: "\\", with: "\\\\")
-                            .replacingOccurrences(of: "'", with: "\\'")
                         // evaluateJavaScript MUST run on main thread
                         // Use JSON encoding to safely pass the data URL (handles any special chars)
                         guard let jsonData = try? JSONSerialization.data(withJSONObject: ["d": dataUrl, "n": url.lastPathComponent]),
@@ -1454,7 +1475,7 @@ class MenuBarUtility: NSObject {
     func isCallHardwareActive() -> Bool {
         // Check Camera
         let videoDevices = AVCaptureDevice.DiscoverySession(
-            deviceTypes: [.builtInWideAngleCamera, .externalUnknown],
+            deviceTypes: [.builtInWideAngleCamera, .external],
             mediaType: .video,
             position: .unspecified
         ).devices
@@ -1469,7 +1490,7 @@ class MenuBarUtility: NSObject {
         // Check Microphone
         // Note: For Microphones, we check if any session is active.
         let audioSession = AVCaptureDevice.DiscoverySession(
-            deviceTypes: [.builtInMicrophone, .externalUnknown],
+            deviceTypes: [.microphone, .external],
             mediaType: .audio,
             position: .unspecified
         ).devices

@@ -22,12 +22,23 @@ function generateTokens(user) {
 }
 
 // POST /register
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 router.post('/register', async (req, res) => {
   try {
     const { companyName, name, email, password } = req.body;
 
     if (!companyName || !name || !email || !password) {
       return res.status(400).json({ error: 'companyName, name, email, and password are required' });
+    }
+    if (!EMAIL_RE.test(String(email))) {
+      return res.status(400).json({ error: 'Invalid email address' });
+    }
+    if (String(password).length < 8) {
+      return res.status(400).json({ error: 'Password must be at least 8 characters' });
+    }
+    if (String(companyName).trim().length < 2) {
+      return res.status(400).json({ error: 'Company name must be at least 2 characters' });
     }
 
     const existingUser = await prisma.user.findUnique({
@@ -85,7 +96,8 @@ router.post('/register', async (req, res) => {
         name: result.user.name,
         role: result.user.role,
         companyId: result.user.companyId,
-        companyName: result.company.name
+        companyName: result.company.name,
+        avatarUrl: result.user.avatarUrl || null
       }
     });
   } catch (err) {
@@ -101,6 +113,9 @@ router.post('/login', async (req, res) => {
 
     if (!email || !password) {
       return res.status(400).json({ error: 'Email and password are required' });
+    }
+    if (!EMAIL_RE.test(String(email))) {
+      return res.status(401).json({ error: 'Invalid email or password' });
     }
 
     const user = await prisma.user.findUnique({
@@ -141,7 +156,8 @@ router.post('/login', async (req, res) => {
         name: user.name,
         role: user.role,
         companyId: user.companyId,
-        companyName: user.company ? user.company.name : ''
+        companyName: user.company ? user.company.name : '',
+        avatarUrl: user.avatarUrl || null
       }
     });
   } catch (err) {

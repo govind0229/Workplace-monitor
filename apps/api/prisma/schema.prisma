@@ -28,26 +28,26 @@ model Company {
 }
 
 model User {
-  id                         String            @id @default(uuid())
-  email                      String            @unique
-  password                   String
-  name                       String
-  role                       Role              @default(EMPLOYEE)
-  status                     String            @default("offline") // 'active', 'away', 'break', 'offline'
-  avatarUrl                  String?
-  clockInTime                String?
-  clockOutTime               String?
-  lastSeen                   DateTime?         @default(now())
-  breakIntervalOverride      Int?
-  enforceScreenLockOverride  Int?
-  companyId                  String
-  company                    Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  logs                       TimeLog[]
-  syncedSessions             SyncedSession[]
-  syncedLockEvents           SyncedLockEvent[]
-  syncedAppUsage             SyncedAppUsage[]
-  createdAt                  DateTime          @default(now())
-  updatedAt                  DateTime          @updatedAt
+  id                        String            @id @default(uuid())
+  email                     String            @unique
+  password                  String
+  name                      String
+  role                      Role              @default(EMPLOYEE)
+  status                    String            @default("offline") // 'active', 'away', 'break', 'offline'
+  avatarUrl                 String?
+  clockInTime               String?
+  clockOutTime              String?
+  lastSeen                  DateTime?         @default(now())
+  breakIntervalOverride     Int?
+  enforceScreenLockOverride Int?
+  companyId                 String
+  company                   Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  logs                      TimeLog[]
+  syncedSessions            SyncedSession[]
+  syncedLockEvents          SyncedLockEvent[]
+  syncedAppUsage            SyncedAppUsage[]
+  createdAt                 DateTime          @default(now())
+  updatedAt                 DateTime          @updatedAt
 
   @@index([companyId])
 }
@@ -81,8 +81,8 @@ model SyncedSession {
   startTime      DateTime?
   endTime        DateTime?
   totalSeconds   Int       @default(0)
-  status         String?   // 'active', 'paused', 'completed'
-  type           String?   // 'manual', 'automatic'
+  status         String? // 'active', 'paused', 'completed'
+  type           String? // 'manual', 'automatic'
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
@@ -98,7 +98,7 @@ model SyncedLockEvent {
   user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   localEventId   Int
   localSessionId Int?
-  eventType      String?   // 'lock', 'unlock'
+  eventType      String? // 'lock', 'unlock'
   timestamp      DateTime?
   reason         String?
   createdAt      DateTime  @default(now())

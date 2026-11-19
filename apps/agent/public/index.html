@@ -13,9 +13,11 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.5/purify.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.js"></script>
+<style>@keyframes fadeInToast{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}</style>
 </head>
 
 <body>
+    <div id="appToast" style="position:fixed;top:18px;right:18px;z-index:99999;display:flex;flex-direction:column;gap:8px;pointer-events:none;"></div>
     <div class="sidebar minimized">
         <div class="logo" id="mainLogoContainer">
             <svg id="logoOffice" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="url(#logoGrad)"

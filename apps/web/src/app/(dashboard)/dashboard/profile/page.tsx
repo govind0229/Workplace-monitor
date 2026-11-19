@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { LogOut, Lock, Mail, Building2, Calendar, Clock } from "lucide-react";
-import { API_BASE, apiJson, updateStoredUser } from "@/lib/api";
+import { clearSession, apiJson, updateStoredUser } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { useRouter } from "next/navigation";
 import type { Profile } from "@/lib/types";
@@ -78,13 +78,11 @@ export default function ProfilePage() {
                   <Button
                     variant="secondary"
                     size="sm"
-                    onClick={async () => {
-                      await apiJson("/api/auth/logout", { method: "POST" });
-                      localStorage.removeItem("user");
-                      localStorage.removeItem("token");
-                      router.push("/login");
+                    onClick={() => {
+                      clearSession();
+                      router.replace("/login");
                     }}
-                    className="w-full"
+                    className="w-full text-danger hover:bg-danger-soft hover:border-danger/30"
                   >
                     <LogOut className="w-4 h-4" />
                     Sign out
@@ -117,11 +115,11 @@ function ProfileEditForm({ profile, onSaved }: { profile: Profile; onSaved: () =
       if (name.trim() !== profile.name) body.name = name.trim();
       if ((avatarUrl.trim() || "") !== (profile.avatarUrl || "")) body.avatarUrl = avatarUrl.trim() || null;
 
-      const res = await apiJson<{ user: { name: string } }>("/api/profile", {
+      const res = await apiJson<{ user: { name: string; avatarUrl?: string | null } }>("/api/profile", {
         method: "PUT",
         body: JSON.stringify(body),
       });
-      updateStoredUser({ name: res.user.name });
+      updateStoredUser({ name: res.user.name, avatarUrl: res.user.avatarUrl ?? null });
       setSaved(true);
       onSaved();
       setTimeout(() => setSaved(false), 3000);
@@ -138,7 +136,7 @@ function ProfileEditForm({ profile, onSaved }: { profile: Profile; onSaved: () =
         <CardHeader title="Personal Information" description="Update your name and profile picture" />
         <CardBody className="space-y-4">
           <div className="flex items-start gap-4">
-            <Avatar name={name} size={64} />
+            <Avatar name={name} src={avatarUrl || undefined} size={64} />
             <div className="flex-1 space-y-2">
               <Field label="Display Name" htmlFor="name">
                 <Input

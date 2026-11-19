@@ -15,6 +15,7 @@ export interface SessionUser {
   role: Role;
   companyId: string;
   companyName?: string;
+  avatarUrl?: string | null;
 }
 
 export class ApiError extends Error {

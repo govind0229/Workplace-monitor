@@ -53,25 +53,42 @@ class CloudSyncService {
         if (!localDb) return;
 
         try {
-            const lastSessionId = this.getLastSyncedId(localDb, 'sessions');
             const lastEventId = this.getLastSyncedId(localDb, 'lock_events');
-            const lastUsageId = this.getLastSyncedId(localDb, 'app_usage');
 
-            const sessions = localDb.prepare('SELECT * FROM sessions WHERE id > ? ORDER BY id ASC').all(lastSessionId);
+            // Always fetch today's sessions (including active ones with growing total_seconds)
+            // AND any sessions with id > lastSyncedId from previous days not yet synced
+            const lastSessionId = this.getLastSyncedId(localDb, 'sessions');
+            const sessions = localDb.prepare(`
+                SELECT * FROM sessions
+                WHERE date = date('now', 'localtime')
+                   OR id > ?
+                ORDER BY id ASC
+            `).all(lastSessionId);
+
+            // Lock events: only new ones (they don't change after creation)
             const lockEvents = localDb.prepare('SELECT * FROM lock_events WHERE id > ? ORDER BY id ASC').all(lastEventId);
-            const appUsage = localDb.prepare('SELECT * FROM app_usage WHERE id > ? ORDER BY id ASC').all(lastUsageId);
 
-            if (sessions.length === 0 && lockEvents.length === 0 && appUsage.length === 0) {
-                this.recordResult('ok', 'Nothing to sync');
-                return;
-            }
+            // Always fetch today's app_usage rows (they update in place via UNIQUE constraint,
+            // so their IDs never change after first insert — we must re-sync them by date)
+            const lastUsageId = this.getLastSyncedId(localDb, 'app_usage');
+            const appUsage = localDb.prepare(`
+                SELECT * FROM app_usage
+                WHERE date = date('now', 'localtime')
+                   OR id > ?
+                ORDER BY id ASC
+            `).all(lastUsageId);
 
-            console.log(`[Cloud Sync] Syncing telemetry to ${this.cloudBaseUrl} (Sessions: ${sessions.length}, Events: ${lockEvents.length}, AppUsage: ${appUsage.length})`);
+            // Get current agent status to keep backend up to date
+            const currentStatus = getSetting('currentStatus') || getSetting('status') || 'active';
+
+            // ALWAYS post sync (even if no new data) to refresh lastSeen in PostgreSQL
+            // and keep agent showing as "Online" in the admin dashboard.
+            console.log(`[Cloud Sync] Syncing telemetry to ${this.cloudBaseUrl} (Sessions: ${sessions.length}, Events: ${lockEvents.length}, AppUsage: ${appUsage.length}, Status: ${currentStatus})`);
 
             const res = await fetch(`${this.cloudBaseUrl}/api/sync`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', ...this.authHeaders(token) },
-                body: JSON.stringify({ sessions, lockEvents, appUsage })
+                body: JSON.stringify({ sessions, lockEvents, appUsage, status: currentStatus })
             });
 
             if (res.ok) {

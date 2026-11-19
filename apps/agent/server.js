@@ -266,7 +266,7 @@ app.use(helmet({
             ],
             styleSrc: ["'self'", "'unsafe-inline'", 'https://unpkg.com', 'https://cdn.jsdelivr.net'],
             imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
-            connectSrc: ["'self'", 'http://localhost:3001', 'http://127.0.0.1:3001'],
+            connectSrc: ["'self'", 'http://localhost:3001', 'http://127.0.0.1:3001', 'http://localhost:3000', 'http://127.0.0.1:3000'],
             fontSrc: ["'self'", 'data:'],
             objectSrc: ["'none'"],
             upgradeInsecureRequests: null
@@ -274,7 +274,7 @@ app.use(helmet({
     },
     crossOriginEmbedderPolicy: false
 }));
-app.use(cors());
+app.use(cors({ origin: ['http://localhost:3000', 'app://localhost'] }));
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
@@ -296,7 +296,7 @@ app.post('/api/local/auth', async (req, res) => {
             setSetting('user_email', data.user.email);
             setSetting('user_name', data.user.name);
             setSetting('user_role', data.user.role);
-            setSetting('user_avatar', data.user.avatar_url || '');
+            setSetting('user_avatar', data.user.avatarUrl || data.user.avatar_url || '');
             setSetting('user_phone', data.user.phone || '');
             setSetting('user_department', data.user.department || '');
             setSetting('user_job_title', data.user.job_title || '');
@@ -354,7 +354,9 @@ app.get('/api/local/status', (req, res) => {
 app.put('/api/local/profile', async (req, res) => {
     const token = getSetting('auth_token');
     if (!token) return res.status(401).json({ error: 'Unauthorized' });
-    const { avatar_url, password, name, phone, department, job_title } = req.body;
+    // Accept both camelCase (avatarUrl) from web clients and snake_case (avatar_url) from legacy callers
+    const { avatar_url: avatarUrlSnake, avatarUrl: avatarUrlCamel, password, name, phone, department, job_title } = req.body;
+    const avatarUrl = avatarUrlCamel !== undefined ? avatarUrlCamel : avatarUrlSnake;
     try {
         const response = await fetch(`${getCloudApiUrl()}/api/profile`, {
             method: 'PUT',
@@ -362,11 +364,12 @@ app.put('/api/local/profile', async (req, res) => {
                 'Content-Type': 'application/json',
                 'Authorization': `Bearer ${token}`
             },
-            body: JSON.stringify({ avatar_url, password, name, phone, department, job_title })
+            body: JSON.stringify({ avatarUrl, password, name, phone, department, job_title })
         });
         const data = await response.json();
         if (response.ok) {
-            if (avatar_url) setSetting('user_avatar', avatar_url);
+            // Update local avatar – also handle explicit null/empty to clear avatar
+            if (avatarUrl !== undefined) setSetting('user_avatar', avatarUrl || '');
             if (name) setSetting('user_name', name);
             if (phone !== undefined) setSetting('user_phone', phone || '');
             if (department !== undefined) setSetting('user_department', department || '');

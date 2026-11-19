@@ -31,6 +31,7 @@ router.get('/settings', (req, res) => {
     const slackStatusEmojiBreak = getSetting('slackStatusEmojiBreak', ':coffee:');
     const teamsSyncEnabled = getSetting('teamsSyncEnabled', 'false');
     const teamsWebhookUrl = getSetting('teamsWebhookUrl', '');
+    const wellbeingGoals = getSetting('wellbeingGoals', '8');
 
     res.json({
         goalHours: parseInt(goalHours),
@@ -52,15 +53,16 @@ router.get('/settings', (req, res) => {
         slackStatusTextBreak: slackStatusTextBreak,
         slackStatusEmojiBreak: slackStatusEmojiBreak,
         teamsSyncEnabled: teamsSyncEnabled === 'true',
-        teamsWebhookUrl: teamsWebhookUrl
+        teamsWebhookUrl: teamsWebhookUrl,
+        wellbeingGoals: parseInt(wellbeingGoals) || 8
     });
 });
 
 router.post('/settings', asyncHandler(async (req, res) => {
     const { 
-        goalHours, goalMinutes, breakInterval, useAiDynamicBreak, wfhBreakInterval, 
-        goalLinePercent, customAppCategories, officeRadius, defaultProjectId, 
-        strictBreakMode, maxSkipsBeforeLock,
+        goalHours, goalMinutes, breakInterval, useAiDynamicBreak, wfhBreakInterval,
+        goalLinePercent, customAppCategories, officeRadius, defaultProjectId,
+        strictBreakMode, maxSkipsBeforeLock, wellbeingGoals,
         slackSyncEnabled, slackUserToken, slackStatusTextActive, slackStatusEmojiActive,
         slackStatusTextBreak, slackStatusEmojiBreak, teamsSyncEnabled, teamsWebhookUrl
     } = req.body;
@@ -79,6 +81,7 @@ router.post('/settings', asyncHandler(async (req, res) => {
     if (defaultProjectId !== undefined) setSetting('defaultProjectId', defaultProjectId);
     if (strictBreakMode !== undefined) setSetting('strictBreakMode', strictBreakMode.toString());
     if (maxSkipsBeforeLock !== undefined) setSetting('maxSkipsBeforeLock', maxSkipsBeforeLock.toString());
+    if (wellbeingGoals !== undefined) setSetting('wellbeingGoals', wellbeingGoals.toString());
 
     if (slackSyncEnabled !== undefined) setSetting('slackSyncEnabled', slackSyncEnabled.toString());
     if (slackUserToken !== undefined) setSetting('slackUserToken', slackUserToken);

@@ -96,57 +96,8 @@ async function initWellbeing() {
         });
     } catch (e) { /* offline */ }
 
-    function fmt12h(ts) {
-        const d = new Date(ts);
-        let h = d.getHours();
-        const m = String(d.getMinutes()).padStart(2, '0');
-        const ap = h >= 12 ? 'PM' : 'AM';
-        h = h % 12 || 12;
-        return `${h}:${m} ${ap}`;
-    }
-
-    const clockSvg = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`;
-
-    grid.innerHTML = wellbeingActivities.map(act => {
-        const isSelected = wbState.selected.includes(act.id);
-        const dur = breakDurations[act.id] || 0;
-        const breaks = breakStartTimes[act.id] || [];
-
-        let footerTime = '';
-        if (breaks.length === 1) {
-            footerTime = `<span class="wb-card-time">Started ${fmt12h(breaks[0])}</span><span class="wb-card-time-sep"></span>`;
-        } else if (breaks.length > 1) {
-            footerTime = `<span class="wb-card-time">${breaks.length} sessions (Last: ${fmt12h(breaks[breaks.length - 1])})</span><span class="wb-card-time-sep"></span>`;
-        }
-
-        const detailDur = dur > 0 ? `<span>Today: ${fmtDur(dur)}</span>` : `<span>0m today</span>`;
-        const emojiOrIcon = act.emoji || act.svgIcon || '❓';
-
-        return `
-        <div class="wb-card ${isSelected ? 'wb-card-selected' : ''}" style="--act-color: ${act.color}" onclick="toggleWellbeingActivity('${act.id}')">
-            <div class="wb-card-icon-wrap">
-                ${emojiOrIcon}
-            </div>
-            <div class="wb-card-content">
-                <div class="wb-card-header">
-                    <h4 class="wb-card-title">${act.title}</h4>
-                    <div class="wb-check-circle">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                    </div>
-                </div>
-                <div class="wb-card-footer">
-                    ${clockSvg}
-                    ${footerTime}${detailDur}
-                </div>
-            </div>
-            <div class="wb-card-selection-overlay">
-                <label class="wb-checkbox" onclick="event.stopPropagation()">
-                    <input type="checkbox" ${isSelected ? 'checked' : ''} onchange="toggleWellbeingActivity('${act.id}')">
-                    <span class="wb-check-box"></span>
-                </label>
-            </div>
-        </div>`;
-    }).join('');
+    renderWellbeingCards();
+    updateGoalProgress();
 
     const toggle = document.getElementById('wellbeingEnableToggle');
     const statusTxt = document.getElementById('wbToggleStatusText');
@@ -201,13 +152,98 @@ function toggleWellbeingActivity(id) {
         wbState.selected.push(id);
     }
     localStorage.setItem('wbSelected', JSON.stringify(wbState.selected));
-    initWellbeing();
+    renderWellbeingCards();
+    renderWellbeingSelected();
 }
 
 function removeWellbeingActivity(id) {
     wbState.selected = wbState.selected.filter(x => x !== id);
     localStorage.setItem('wbSelected', JSON.stringify(wbState.selected));
-    initWellbeing();
+    renderWellbeingCards();
+    renderWellbeingSelected();
+}
+
+function updateStreak() {
+    const today = new Date().toISOString().slice(0, 10);
+    const lastDate = localStorage.getItem('wbStreakLastDate');
+    let streak = parseInt(localStorage.getItem('wbStreak') || '0');
+    const completed = wbState.selected.filter(id => (breakDurations[id] || 0) > 0).length;
+    const goal = wbState.goals || 8;
+
+    if (completed >= goal) {
+        if (lastDate !== today) {
+            const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+            streak = (lastDate === yesterday) ? streak + 1 : 1;
+            localStorage.setItem('wbStreak', streak);
+            localStorage.setItem('wbStreakLastDate', today);
+        }
+    }
+    const el = document.getElementById('wbStreakDisplay');
+    if (el) {
+        el.textContent = streak > 0 ? `🔥 ${streak} day streak` : '';
+        el.style.display = streak > 0 ? 'block' : 'none';
+    }
+}
+
+function updateGoalProgress() {
+    const bar = document.getElementById('wbGoalProgressBar');
+    const label = document.getElementById('wbGoalProgressLabel');
+    const fill = document.getElementById('wbGoalProgressFill');
+    if (!bar || !label || !fill) return;
+
+    const completed = wbState.selected.filter(id => (breakDurations[id] || 0) > 0).length;
+    const goal = wbState.goals || 8;
+    const pct = Math.min(100, Math.round((completed / goal) * 100));
+
+    bar.style.display = 'block';
+    label.textContent = `${completed} / ${goal}`;
+    label.style.color = completed >= goal ? 'var(--secondary,#10b981)' : 'var(--text-dim)';
+    fill.style.width = pct + '%';
+    updateStreak();
+}
+
+function renderWellbeingCards() {
+    const grid = document.getElementById('activitiesGrid');
+    if (!grid) return;
+    function fmt12h(ts) {
+        const d = new Date(ts);
+        let h = d.getHours();
+        const m = String(d.getMinutes()).padStart(2, '0');
+        const ap = h >= 12 ? 'PM' : 'AM';
+        h = h % 12 || 12;
+        return `${h}:${m} ${ap}`;
+    }
+    const clockSvg = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`;
+    grid.innerHTML = wellbeingActivities.map(act => {
+        const isSelected = wbState.selected.includes(act.id);
+        const dur = breakDurations[act.id] || 0;
+        const breaks = breakStartTimes[act.id] || [];
+        let footerTime = '';
+        if (breaks.length === 1) {
+            footerTime = `<span class="wb-card-time">Started ${fmt12h(breaks[0])}</span><span class="wb-card-time-sep"></span>`;
+        } else if (breaks.length > 1) {
+            footerTime = `<span class="wb-card-time">${breaks.length} sessions (Last: ${fmt12h(breaks[breaks.length - 1])})</span><span class="wb-card-time-sep"></span>`;
+        }
+        const detailDur = dur > 0 ? `<span>Today: ${fmtDur(dur)}</span>` : `<span>0m today</span>`;
+        const emojiOrIcon = act.emoji || act.svgIcon || '❓';
+        return `
+        <div class="wb-card ${isSelected ? 'wb-card-selected' : ''}" style="--act-color: ${act.color}" onclick="toggleWellbeingActivity('${act.id}')">
+            <div class="wb-card-icon-wrap">${emojiOrIcon}</div>
+            <div class="wb-card-content">
+                <div class="wb-card-header">
+                    <h4 class="wb-card-title">${act.title}</h4>
+                    <div class="wb-check-circle"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></div>
+                </div>
+                <div class="wb-card-footer">${clockSvg}${footerTime}${detailDur}</div>
+            </div>
+            <div class="wb-card-selection-overlay">
+                <label class="wb-checkbox" onclick="event.stopPropagation()">
+                    <input type="checkbox" ${isSelected ? 'checked' : ''} onchange="toggleWellbeingActivity('${act.id}')">
+                    <span class="wb-check-box"></span>
+                </label>
+            </div>
+        </div>`;
+    }).join('');
 }
 
 function renderWellbeingSelected() {
@@ -244,13 +280,13 @@ function saveWellbeingSettings() {
     localStorage.setItem('wbUseAi', wbState.useAi);
     localStorage.setItem('wbGoals', wbState.goals);
     
-    // Sync to backend so the actual break timers use this interval
-    fetch('/settings', {
+    fetch(`${API_BASE}/settings`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
+        body: JSON.stringify({
             breakInterval: wbState.interval,
-            useAiDynamicBreak: wbState.useAi
+            useAiDynamicBreak: wbState.useAi,
+            wellbeingGoals: wbState.goals
         })
     }).catch(e => console.error('Failed to sync wellbeing settings'));
 
@@ -262,3 +298,4 @@ window.toggleWellbeingActivity = toggleWellbeingActivity;
 window.removeWellbeingActivity = removeWellbeingActivity;
 window.saveWellbeingSettings = saveWellbeingSettings;
 window.initWellbeing = initWellbeing;
+window.updateStreak = updateStreak;

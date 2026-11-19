@@ -14,11 +14,17 @@ router.post('/', authenticate, async (req, res) => {
     const userId = user.id;
     const companyId = user.companyId;
 
-    const { sessions, lockEvents, appUsage } = req.body;
+    const { sessions, lockEvents, appUsage, status: agentStatus } = req.body;
 
-    // 1. Determine user current status from lock events
-    let userStatus = user.status || 'active';
-    if (lockEvents && Array.isArray(lockEvents) && lockEvents.length > 0) {
+    if ((sessions && sessions.length > 500) || (lockEvents && lockEvents.length > 500) || (appUsage && appUsage.length > 500)) {
+      return res.status(400).json({ error: 'Payload too large: max 500 items per array' });
+    }
+
+    // 1. Determine user current status:
+    //    - If the agent sends an explicit status, trust it (most accurate).
+    //    - Otherwise, infer from the most recent lock event.
+    let userStatus = agentStatus || user.status || 'active';
+    if (!agentStatus && lockEvents && Array.isArray(lockEvents) && lockEvents.length > 0) {
       const lastEvent = [...lockEvents].sort((a, b) => {
         const ta = new Date(a.timestamp || 0).getTime();
         const tb = new Date(b.timestamp || 0).getTime();

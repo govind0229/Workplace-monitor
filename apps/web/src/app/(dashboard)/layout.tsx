@@ -16,6 +16,8 @@ import {
   ShieldCheck,
   Sun,
   User,
+  UserCircle,
+  UserCog,
   Users,
   X,
 } from "lucide-react";
@@ -37,13 +39,23 @@ interface NavItem {
 const NAV: NavItem[] = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard, adminOnly: true },
   { href: "/dashboard/me", label: "My activity", icon: User },
-  { href: "/dashboard/profile", label: "Profile", icon: User },
+  { href: "/dashboard/profile", label: "Profile", icon: UserCircle },
   { href: "/dashboard/users", label: "People", icon: Users, adminOnly: true },
-  { href: "/dashboard/users/manage", label: "Manage users", icon: Users, adminOnly: true },
+  { href: "/dashboard/users/manage", label: "Manage users", icon: UserCog, adminOnly: true },
   { href: "/dashboard/agents", label: "Agents", icon: MonitorSmartphone, adminOnly: true },
   { href: "/dashboard/policies", label: "Policies", icon: ShieldCheck, adminOnly: true },
   { href: "/dashboard/settings", label: "Settings", icon: Settings },
 ];
+
+function isItemActive(pathname: string, href: string): boolean {
+  if (href === "/dashboard") return pathname === "/dashboard";
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function getCurrentNavItem(pathname: string, items: NavItem[]): NavItem | undefined {
+  const matches = items.filter((n) => isItemActive(pathname, n.href));
+  return matches.sort((a, b) => b.href.length - a.href.length)[0];
+}
 
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
@@ -65,7 +77,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
       <nav className="flex-1 p-3 space-y-0.5 overflow-y-auto">
         {items.map(({ href, label, icon: Icon }) => {
-          const active = href === "/dashboard" ? pathname === href : pathname.startsWith(href);
+          const active = isItemActive(pathname, href);
           return (
             <Link
               key={href}
@@ -83,20 +95,22 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         })}
       </nav>
 
-      <div className="p-1 border-t border-border">
-        <div className="flex items-center gap-1 px-1 py-0.5 rounded-xl">
-          <Avatar name={user.name} size={20} />
-          <div className="min-w-0 flex-1">
-            <div className="text-sm font-medium truncate">{user.name}</div>
-            <div className="text-[11px] text-muted truncate capitalize">{user.role.toLowerCase()}</div>
-          </div>
+      <div className="p-3 border-t border-border">
+        <div className="flex items-center gap-2.5 px-2 py-1.5 rounded-xl hover:bg-surface-2 transition-colors">
+          <Link href="/dashboard/profile" onClick={onNavigate} className="flex items-center gap-3 min-w-0 flex-1" title="View profile">
+            <Avatar name={user.name} src={user.avatarUrl ?? undefined} size={34} />
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-medium truncate">{user.name}</div>
+              <div className="text-[11px] text-muted truncate capitalize">{user.role.toLowerCase()}</div>
+            </div>
+          </Link>
           <button
             type="button"
             onClick={() => {
               clearSession();
               router.replace("/login");
             }}
-            className="p-2 rounded-lg text-muted hover:text-danger hover:bg-danger-soft"
+            className="p-2 rounded-lg text-muted hover:text-danger hover:bg-danger-soft transition-colors shrink-0"
             aria-label="Sign out"
             title="Sign out"
           >
@@ -113,7 +127,7 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
   const { resolved, toggle } = useTheme();
   const { user, metrics } = useSession();
   const now = useNow(15000);
-  const current = NAV.find((n) => (n.href === "/dashboard" ? pathname === n.href : pathname.startsWith(n.href)));
+  const current = getCurrentNavItem(pathname, NAV);
   const showRefresh = isAdminRole(user.role);
 
   return (
@@ -163,7 +177,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { user } = useSession();
-  const current = NAV.find((n) => (n.href === "/dashboard" ? pathname === n.href : pathname.startsWith(n.href)));
+  const current = getCurrentNavItem(pathname, NAV);
   const forbidden = Boolean(current?.adminOnly) && !isAdminRole(user.role);
 
   useEffect(() => {

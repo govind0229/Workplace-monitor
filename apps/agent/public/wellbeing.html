@@ -2,6 +2,16 @@
                 <h2>Productivity &amp; Wellbeing</h2>
                 <p class="view-subtitle">Manage breaks and healthy habits</p>
             </div>
+            <div id="wbGoalProgressBar" style="margin-bottom:16px; padding:14px 18px; border-radius:12px; background:var(--glass-bg,rgba(255,255,255,0.03)); border:1px solid var(--border,rgba(255,255,255,0.08)); display:none;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                    <span style="font-size:0.8rem; font-weight:700; letter-spacing:0.06em; color:var(--text-dim);">TODAY'S GOAL PROGRESS</span>
+                    <span id="wbGoalProgressLabel" style="font-size:0.85rem; font-weight:700; color:var(--secondary,#10b981);">0 / 8</span>
+                </div>
+                <div style="height:6px; border-radius:4px; background:var(--border,rgba(255,255,255,0.08)); overflow:hidden;">
+                    <div id="wbGoalProgressFill" style="height:100%; border-radius:4px; background:linear-gradient(90deg,var(--primary,#8b5cf6),var(--secondary,#10b981)); transition:width 0.4s ease; width:0%;"></div>
+                </div>
+                <div id="wbStreakDisplay" style="margin-top:8px; font-size:0.8rem; font-weight:700; color:var(--secondary,#10b981); display:none;"></div>
+            </div>
             <div class="wellbeing-container">
                 <div class="wb-activities-section glass-card">
                     <div class="wb-section-label">DAILY ACTIVITIES</div>

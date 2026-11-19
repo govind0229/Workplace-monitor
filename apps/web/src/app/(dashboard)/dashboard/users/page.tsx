@@ -92,8 +92,18 @@ export default function PeoplePage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search name or email"
-            className="pl-9 h-9"
+            className="pl-9 pr-8 h-9"
           />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-fg p-0.5 rounded"
+              aria-label="Clear search"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
         <SortButton sort={sort} onChange={setSort} />
       </div>
@@ -134,7 +144,9 @@ export default function PeoplePage() {
                         </div>
                       </td>
                       <td className="px-5 py-3">
-                        <Badge tone={e.role === "ADMIN" ? "brand" : "neutral"}>{titleCase(e.role)}</Badge>
+                        <Badge tone={e.role === "ADMIN" ? "brand" : e.role === "MANAGER" ? "warning" : "neutral"}>
+                          {titleCase(e.role)}
+                        </Badge>
                       </td>
                       <td className="px-5 py-3">
                         <StatusBadge status={e.isStale ? "offline" : e.status} />
@@ -195,7 +207,9 @@ function PersonPanel({
           <div className="text-xs text-muted truncate">{person.email}</div>
           <div className="mt-2 flex items-center gap-2">
             <StatusBadge status={person.isStale ? "offline" : person.status} />
-            <Badge tone={person.role === "ADMIN" ? "brand" : "neutral"}>{titleCase(person.role)}</Badge>
+            <Badge tone={person.role === "ADMIN" ? "brand" : person.role === "MANAGER" ? "warning" : "neutral"}>
+              {titleCase(person.role)}
+            </Badge>
           </div>
         </div>
         <button

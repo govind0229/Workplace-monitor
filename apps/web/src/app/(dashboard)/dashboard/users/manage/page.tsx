@@ -1,12 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiJson, useStoredUser, type Role } from "@/lib/api";
 import { titleCase } from "@/lib/format";
 import { cn } from "@/lib/cn";
-import { Avatar, Badge, Button, Card, Input, StatusBadge } from "@/components/ui/primitives";
+import { Avatar, Badge, Button, Card, Input } from "@/components/ui/primitives";
 import { EmptyState, PageHeader } from "@/components/ui/states";
-import { ShieldOff, UserPlus, Users } from "lucide-react";
+import { Search, ShieldOff, UserPlus, Users, X } from "lucide-react";
 
 interface ManagedUser {
   id: string;
@@ -42,7 +42,8 @@ export default function ManageUsersPage() {
   const [editId, setEditId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [editRole, setEditRole] = useState<Role>("EMPLOYEE");
-  const [newPassword, setNewPassword] = useState("");
+  const [resetPasswords, setResetPasswords] = useState<Record<string, string>>({});
+  const [query, setQuery] = useState("");
 
   const refresh = useCallback(() => setReloadToken((t) => t + 1), []);
 
@@ -113,7 +114,8 @@ export default function ManageUsersPage() {
   }
 
   async function resetPassword(u: ManagedUser) {
-    if (newPassword.length < 8) {
+    const pwd = resetPasswords[u.id] || "";
+    if (pwd.length < 8) {
       setError("New password must be at least 8 characters");
       return;
     }
@@ -122,9 +124,13 @@ export default function ManageUsersPage() {
     try {
       await apiJson(`/api/admin/users/${u.id}/password`, {
         method: "PUT",
-        body: JSON.stringify({ newPassword })
+        body: JSON.stringify({ newPassword: pwd })
       });
-      setNewPassword("");
+      setResetPasswords((p) => {
+        const copy = { ...p };
+        delete copy[u.id];
+        return copy;
+      });
       setNotice(`Password reset for ${u.email}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to reset password");
@@ -132,6 +138,14 @@ export default function ManageUsersPage() {
       setBusyId(null);
     }
   }
+
+  const filteredUsers = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return users;
+    return users.filter(
+      (u) => u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)
+    );
+  }, [users, query]);
 
   if (!me) {
     return (
@@ -191,9 +205,36 @@ export default function ManageUsersPage() {
         </form>
       </Card>
 
+      <div className="flex items-center justify-between gap-3 mb-4">
+        <div className="relative w-full sm:w-72">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-2 pointer-events-none" />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search by name or email"
+            className="pl-9 pr-8 h-9 text-sm"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-fg p-0.5 rounded"
+              aria-label="Clear search"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+        <span className="text-xs text-muted hidden sm:inline">
+          Showing {filteredUsers.length} of {users.length}
+        </span>
+      </div>
+
       <Card>
         {users.length === 0 ? (
           <EmptyState icon={Users} title="No users found" description="Create the first user with the form above." />
+        ) : filteredUsers.length === 0 ? (
+          <EmptyState icon={Users} title="No matching users" description="Try a different search query." />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -206,10 +247,11 @@ export default function ManageUsersPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {users.map((u) => {
+                {filteredUsers.map((u) => {
                   const self = u.email === me.email;
                   const editable = isAdmin || u.role === "EMPLOYEE";
                   const busy = busyId === u.id;
+                  const rowPwd = resetPasswords[u.id] || "";
                   return (
                     <tr key={u.id} className="transition-colors hover:bg-surface-2/60">
                       <td className="px-5 py-3">
@@ -239,7 +281,9 @@ export default function ManageUsersPage() {
                             <option value="ADMIN">Admin</option>
                           </select>
                         ) : (
-                          <Badge tone={u.role === "ADMIN" ? "brand" : "neutral"}>{titleCase(u.role)}</Badge>
+                          <Badge tone={u.role === "ADMIN" ? "brand" : u.role === "MANAGER" ? "warning" : "neutral"}>
+                            {titleCase(u.role)}
+                          </Badge>
                         )}
                       </td>
                       <td className="px-5 py-3">
@@ -271,9 +315,9 @@ export default function ManageUsersPage() {
                           {editable && (
                             <div className="flex items-center gap-1.5">
                               <Input className="h-8 w-36 text-xs" type="password"
-                                placeholder="New password" value={newPassword}
-                                onChange={(e) => setNewPassword(e.target.value)} />
-                              <Button size="sm" variant="secondary" loading={busy}
+                                placeholder="New password" value={rowPwd}
+                                onChange={(e) => setResetPasswords(prev => ({ ...prev, [u.id]: e.target.value }))} />
+                              <Button size="sm" variant="secondary" loading={busy} disabled={rowPwd.length < 8}
                                 onClick={() => void resetPassword(u)}>Reset</Button>
                             </div>
                           )}
