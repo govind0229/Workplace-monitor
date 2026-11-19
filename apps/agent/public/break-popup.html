@@ -359,9 +359,6 @@
 
   <script src="shared-activities.js"></script>
   <script>
-    console.log('🚀 Break popup script starting...');
-    console.log('✅ shared-activities.js loaded:', typeof window.wellbeingActivities !== 'undefined');
-
     const savedTheme = localStorage.getItem('theme') || 'system';
     let activeTheme = savedTheme;
     if (savedTheme === 'system') {
@@ -378,8 +375,6 @@
     function closeWindow() {
       if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.closeBreakPopup) {
         window.webkit.messageHandlers.closeBreakPopup.postMessage(null);
-      } else {
-        console.log("closeBreakPopup bridge not available");
       }
     }
 
@@ -389,8 +384,6 @@
       const height = document.documentElement.scrollHeight;
       if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.updateHeight) {
         window.webkit.messageHandlers.updateHeight.postMessage(height);
-      } else {
-        console.log("[Bridge] updateHeight not available. Measured height:", height);
       }
     }
 
@@ -464,16 +457,14 @@
     }
 
     async function logBreak(reason) {
-      console.log(`🚀 Logging break with reason: ${reason}`);
       try {
-        const response = await fetch('/start-break', {
+        await fetch('/start-break', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ reason: reason })
         });
-        console.log(`✅ Break logged successfully:`, await response.json());
       } catch (err) {
-        console.error("❌ Error logging break:", err);
+        console.error("Error logging break:", err);
       } finally {
         closeWindow();
       }
@@ -481,21 +472,14 @@
 
     function renderDynamicOptions() {
       const grid = document.getElementById('dynamicBreakGrid');
-      if (!grid) {
-        console.error('❌ Grid element not found!');
-        return;
-      }
+      if (!grid) return;
 
       const selectedIds = JSON.parse(localStorage.getItem('wbSelected') || '["lunch","water","stretch_walk","breathe"]');
-      console.log('📌 Selected activity IDs:', selectedIds);
 
       if (!window.wellbeingActivities || !Array.isArray(window.wellbeingActivities)) {
-        console.error('❌ wellbeingActivities not loaded!');
         grid.innerHTML = '<p style="color: #ef4444; text-align: center; padding: 20px;">⚠️ Error loading activities. Please refresh.</p>';
         return;
       }
-
-      console.log('✅ Activities available:', window.wellbeingActivities.map(a => a.id).join(', '));
 
       let html = '';
       let renderedCount = 0;
@@ -515,14 +499,10 @@
               </div>
             </button>
           `;
-          console.log(`✅ ${renderedCount}. Added: ${act.id} - ${title}`);
-        } else {
-          console.warn(`⚠️ Skipping activity ${id} - missing emoji or title`);
         }
       });
 
       if (renderedCount === 0) {
-        console.error('❌ No activities rendered! Using fallback...');
         html = `
           <button class="break-action-card dynamic-card" data-activity-id="break" style="--hover-color: #10b981">
             <div class="action-emoji">☕</div>
@@ -534,7 +514,7 @@
       }
 
       html += `
-        <button class="break-action-card snooze-card" id="snoozeBtn" style="cursor: pointer;">
+        <div class="break-action-card snooze-card" id="snoozeBtn" role="button" tabindex="0" style="cursor: pointer;">
           <div class="action-emoji">⏰</div>
           <div class="action-content">
             <span class="action-title">Snooze</span>
@@ -546,52 +526,46 @@
               <option value="60">1h</option>
             </select>
           </div>
-        </button>
+        </div>
       `;
 
-      console.log(`📝 Rendering ${renderedCount} activities...`);
       grid.innerHTML = html;
-      console.log('✅ Grid rendered successfully');
 
-      // Attach event listeners AFTER rendering
       const allButtons = grid.querySelectorAll('.break-action-card');
-      console.log(`📌 Found ${allButtons.length} buttons to attach listeners to`);
 
-      allButtons.forEach((btn, idx) => {
+      allButtons.forEach((btn) => {
         const isSnooze = btn.id === 'snoozeBtn';
         const activityId = btn.dataset.activityId;
 
         if (isSnooze) {
+          const sel = btn.querySelector('#snoozeTimeSelect');
+          if (sel) sel.addEventListener('click', (e) => e.stopPropagation());
           btn.addEventListener('click', (e) => {
-            console.log(`🎯 Snooze button clicked (${idx})`);
-            if (e.target.tagName !== 'SELECT' && e.target.tagName !== 'OPTION') {
-              handleSnoozeClick();
-            }
+            if (e.target.tagName !== 'SELECT' && e.target.tagName !== 'OPTION') handleSnoozeClick();
           });
-          console.log(`✅ Listener attached to snooze button`);
         } else if (activityId) {
-          btn.addEventListener('click', () => {
-            console.log(`🎯 Activity button clicked: ${activityId} (${idx})`);
-            handleActivityClick(activityId);
-          });
-          console.log(`✅ Listener attached to activity button: ${activityId}`);
-        } else {
-          console.warn(`⚠️ Button has no activity ID: ${btn.outerHTML.slice(0, 100)}`);
+          btn.addEventListener('click', () => handleActivityClick(activityId));
         }
       });
 
-      console.log(`✅ Event listeners attached to all ${allButtons.length} buttons`);
+      // Keyboard shortcuts: Space = snooze, Enter = first activity
+      document.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'SELECT') return;
+        if (e.code === 'Space') { e.preventDefault(); handleSnoozeClick(); }
+        if (e.code === 'Enter') {
+          const firstActivity = grid.querySelector('[data-activity-id]:not(#snoozeBtn)');
+          if (firstActivity) firstActivity.click();
+        }
+      }, { once: false });
+
       sendHeightToNative();
     }
 
-    // Global click handlers
     async function handleActivityClick(activityId) {
-      console.log(`🎯 Activity clicked: ${activityId}`);
       await logBreak(activityId);
     }
 
     async function handleSnoozeClick() {
-      console.log('🎯 Snooze clicked');
       const select = document.getElementById('snoozeTimeSelect');
       const mins = parseInt(select?.value || '10');
       try {
@@ -600,9 +574,8 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ minutes: mins })
         });
-        console.log('✅ Snooze sent');
       } catch (err) {
-        console.error("❌ Error snoozing:", err);
+        console.error('Error snoozing:', err);
       } finally {
         closeWindow();
       }
@@ -623,15 +596,10 @@
 
     // Wait for shared-activities to load, then render
     function initializeBreakPopup() {
-      console.log('📋 Checking wellbeingActivities availability...');
-
       if (typeof window.wellbeingActivities === 'undefined' || !Array.isArray(window.wellbeingActivities)) {
-        console.warn('⏳ wellbeingActivities not ready yet, retrying in 100ms...');
         setTimeout(initializeBreakPopup, 100);
         return;
       }
-
-      console.log('✅ wellbeingActivities ready! Activities:', window.wellbeingActivities.length);
       loadStatus();
       renderDynamicOptions();
     }

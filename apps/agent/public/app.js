@@ -1,3 +1,24 @@
+function showToast(msg, type = 'success', ms = 3000) {
+    const c = document.getElementById('appToast');
+    if (!c) return;
+    const el = document.createElement('div');
+    const bg = type === 'error' ? '#ef4444' : type === 'warn' ? '#f59e0b' : '#10b981';
+    el.style.cssText = `background:${bg};color:#fff;padding:10px 16px;border-radius:10px;font-size:0.85rem;font-weight:600;pointer-events:auto;box-shadow:0 4px 16px rgba(0,0,0,0.3);max-width:320px;animation:fadeInToast 0.2s ease;`;
+    el.textContent = msg;
+    c.appendChild(el);
+    setTimeout(() => el.remove(), ms);
+}
+function showConfirm(msg, onYes) {
+    const c = document.getElementById('appToast');
+    if (!c) { if (confirm(msg)) onYes(); return; }
+    const el = document.createElement('div');
+    el.style.cssText = 'background:#1e1e2e;border:1px solid rgba(255,255,255,0.1);color:#fafafa;padding:14px 16px;border-radius:10px;font-size:0.85rem;pointer-events:auto;box-shadow:0 4px 16px rgba(0,0,0,0.5);max-width:320px;';
+    el.innerHTML = `<div style="margin-bottom:12px;font-weight:600;">${msg}</div><div style="display:flex;gap:8px;justify-content:flex-end;"><button id="toastNo" style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.1);color:#fafafa;padding:6px 14px;border-radius:7px;cursor:pointer;font-family:inherit;font-size:0.8rem;">Cancel</button><button id="toastYes" style="background:#ef4444;border:none;color:#fff;padding:6px 14px;border-radius:7px;cursor:pointer;font-family:inherit;font-size:0.8rem;font-weight:700;">Confirm</button></div>`;
+    c.appendChild(el);
+    el.querySelector('#toastYes').onclick = () => { el.remove(); onYes(); };
+    el.querySelector('#toastNo').onclick = () => el.remove();
+}
+
 const timerDisplay = document.getElementById('timerDisplay');
 const statusBadge = document.getElementById('statusBadge');
 const progressBar = document.getElementById('progressBar');
@@ -492,6 +513,17 @@ async function loadSettings() {
         // Load app suggestions
         loadAppSuggestions();
 
+        // Sync wellbeing goals from backend
+        if (data.wellbeingGoals && typeof wbState !== 'undefined') {
+            const goals = parseInt(data.wellbeingGoals);
+            if (!isNaN(goals)) {
+                wbState.goals = goals;
+                localStorage.setItem('wbGoals', goals);
+                const goalsInp = document.getElementById('wbGoals');
+                if (goalsInp) goalsInp.value = goals;
+            }
+        }
+
         // Sync to localStorage too
         localStorage.setItem('goalHours', data.goalHours);
         localStorage.setItem('goalMinutes', data.goalMinutes);
@@ -573,7 +605,7 @@ function addCategoryMapping() {
     const category = categorySelect.value;
 
     if (!appName) {
-        alert('Please enter an app name');
+        showToast('Please enter an app name', 'warn');
         return;
     }
 
@@ -682,13 +714,14 @@ saveSettingsBtn.onclick = async () => {
                 teamsWebhookUrl: teamsWebhookUrlEl ? teamsWebhookUrlEl.value : ''
             })
         });
-        alert('Settings saved!');
+        saveSettingsBtn.textContent = 'Saved!';
+        setTimeout(() => { saveSettingsBtn.textContent = originalText; }, 1500);
         // Refresh charts to reflect changes
         renderWeeklyChart();
         renderStatsChart(currentStatsRange);
         renderCategoryChart();
     } catch (e) {
-        alert('Settings saved locally (server connection failed)');
+        saveSettingsBtn.textContent = 'Saved locally';
     } finally {
         saveSettingsBtn.disabled = false;
         saveSettingsBtn.textContent = originalText;
@@ -724,7 +757,7 @@ if (setOfficeLocationBtn) {
         }
 
         if (!navigator.geolocation) {
-            alert('Geolocation is not supported by your browser.');
+            showToast('Geolocation is not supported by your browser.', 'error');
             resetLocationBtn();
             return;
         }
@@ -750,7 +783,7 @@ if (setOfficeLocationBtn) {
             } catch (e) {
                 console.error(e);
                 _isSettingOfficeLocation = false;
-                alert('Failed to save office location.');
+                showToast('Failed to save office location.', 'error');
                 resetLocationBtn();
             }
         };
@@ -764,7 +797,7 @@ if (setOfficeLocationBtn) {
             } else {
                 console.error(error);
                 _isSettingOfficeLocation = false;
-                alert(`Location access denied or unavailable: ${error.message}`);
+                showToast(`Location access denied: ${error.message}`, 'error');
                 resetLocationBtn();
             }
         };
@@ -775,32 +808,31 @@ if (setOfficeLocationBtn) {
 
 if (clearOfficeLocationBtn) {
     clearOfficeLocationBtn.onclick = async () => {
-        if (!confirm('Are you sure you want to clear the office location? Auto-tracking to the Workplace timer will be disabled.')) return;
-
-        clearOfficeLocationBtn.disabled = true;
-        try {
-            await fetch(`${API_BASE}/clear-office-location`, { method: 'POST' });
-            alert('Office location cleared.');
-            resetLocationBtn();
-            if (locationStatusBadge) {
-                locationStatusBadge.textContent = 'Not Configured';
-                locationStatusBadge.className = 'status-badge status-offline';
+        showConfirm('Clear office location? Auto-tracking will be disabled.', async () => {
+            clearOfficeLocationBtn.disabled = true;
+            try {
+                await fetch(`${API_BASE}/clear-office-location`, { method: 'POST' });
+                showToast('Office location cleared.');
+                resetLocationBtn();
+                if (locationStatusBadge) {
+                    locationStatusBadge.textContent = 'Not Configured';
+                    locationStatusBadge.className = 'status-badge status-offline';
+                }
+                if (locationMap) {
+                    if (officeCircle) locationMap.removeLayer(officeCircle);
+                    officeMarker = null;
+                    officeCircle = null;
+                    clearRoutePolyline();
+                    document.getElementById('locationAutoStatus').textContent = 'Inactive';
+                    document.getElementById('locationAutoStatus').style.color = '';
+                }
+            } catch (e) {
+                console.error(e);
+                showToast('Failed to clear location.', 'error');
+            } finally {
+                clearOfficeLocationBtn.disabled = false;
             }
-            // Refresh the map view
-            if (locationMap) {
-                if (officeCircle) locationMap.removeLayer(officeCircle);
-                officeMarker = null;
-                officeCircle = null;
-                clearRoutePolyline();
-                document.getElementById('locationAutoStatus').textContent = 'Inactive';
-                document.getElementById('locationAutoStatus').style.color = '';
-            }
-        } catch (e) {
-            console.error(e);
-            alert('Failed to clear location.');
-        } finally {
-            clearOfficeLocationBtn.disabled = false;
-        }
+        });
     };
 }
 
@@ -1146,7 +1178,7 @@ function startLiveTracking() {
 
 function centerOnUser() {
     if (!navigator.geolocation) {
-        alert('Geolocation is not supported by your browser.');
+        showToast('Geolocation is not supported by your browser.', 'error');
         return;
     }
 
@@ -1206,7 +1238,7 @@ function centerOnUser() {
         console.warn(`[Location] Locate-Me Error (Code ${err.code}): ${err.message}`);
 
         if (err.code === err.PERMISSION_DENIED) {
-            alert('Location access was denied. Please go to System Settings → Privacy & Security → Location Services and toggle ON for Workplace Monitor.');
+            showToast('Location denied. Enable in System Settings → Privacy & Security → Location Services.', 'error', 5000);
             resetBtn();
             return;
         }
@@ -1218,11 +1250,11 @@ function centerOnUser() {
             geoOptions.timeout = 15000;
             navigator.geolocation.getCurrentPosition(successCallback, (err2) => {
                 console.error('[Location] Standard accuracy fallback also failed:', err2.message);
-                alert(`Could not get your location: ${err2.message}`);
+                showToast(`Could not get location: ${err2.message}`, 'error');
                 resetBtn();
             }, geoOptions);
         } else {
-            alert(`Could not get your location: ${err.message}\n\nMake sure location access is granted in System Settings → Privacy & Security → Location Services.`);
+            showToast(`Could not get location: ${err.message}`, 'error');
             resetBtn();
         }
     };
@@ -1329,12 +1361,11 @@ function initLocationView() {
     // Fix tile rendering after view switch
     setTimeout(() => locationMap.invalidateSize(), 200);
 
-    // Handle window resizes
-    window.addEventListener('resize', () => {
-        if (locationMap) {
-            locationMap.invalidateSize();
-        }
-    });
+    // Handle window resizes (only add once)
+    if (!window._locationResizeListenerAdded) {
+        window._locationResizeListenerAdded = true;
+        window.addEventListener('resize', () => { if (locationMap) locationMap.invalidateSize(); });
+    }
 
     // Wire up "Locate Me" buttons
     if (locateMeBtn) locateMeBtn.onclick = centerOnUser;
@@ -1892,16 +1923,14 @@ pauseBtn.onclick = async () => {
     updateStatus(true);
 };
 
-stopBtn.onclick = async () => {
-    const confirmed = confirm("Are you sure you want to finish your day? This will save your session to history.");
-    if (confirmed) {
+stopBtn.onclick = () => {
+    showConfirm('Finish your day? This will save your session to history.', async () => {
         const res = await fetch(`${API_BASE}/stop`, { method: 'POST' });
         if (res.ok) {
             updateStatus(true);
-            // Automatically show the beautiful Daily AI Digest modal
             showAIDigestModal('today');
         }
-    }
+    });
 };
 
 async function fetchReports() {
@@ -2255,32 +2284,23 @@ if (timeFormatToggle) {
 }
 
 document.getElementById('exportCsvBtn').onclick = async () => {
-    console.log("CSV Export: Button clicked!");
     try {
         let url = `${API_BASE}/export-csv?tab=${currentTab}&timeFormat=${timeFormat}`;
         if (filterStartDate) url += `&start=${filterStartDate}`;
         if (filterEndDate) url += `&end=${filterEndDate}`;
 
-        console.log("CSV Export: Fetching from url:", url);
         const res = await fetch(url);
-        console.log("CSV Export: Fetch status:", res.status);
         if (!res.ok) throw new Error("Failed to export report. Status: " + res.status);
         const text = await res.text();
-        console.log("CSV Export: Fetched text length:", text.length);
 
-        // Check if running inside our macOS native WebView shell with download bridge
         if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.downloadFile) {
-            console.log("CSV Export: Detected native bridge 'downloadFile'. Posting message.");
             window.webkit.messageHandlers.downloadFile.postMessage({
                 filename: `${currentTab}_report.csv`,
                 content: text
             });
         } else {
-            console.log("CSV Export: Native bridge not found, running standard web browser download fallback.");
-            // Standard web browser download fallback
             const blob = new Blob([text], { type: 'text/csv;charset=utf-8;' });
             const blobUrl = URL.createObjectURL(blob);
-
             const a = document.createElement('a');
             a.href = blobUrl;
             a.download = `${currentTab}_report.csv`;
@@ -2288,11 +2308,10 @@ document.getElementById('exportCsvBtn').onclick = async () => {
             a.click();
             document.body.removeChild(a);
             URL.revokeObjectURL(blobUrl);
-            console.log("CSV Export: Fallback trigger complete.");
         }
     } catch (e) {
         console.error("CSV Export Error:", e);
-        alert("Failed to export report. Please check if the server is running.");
+        showToast("Failed to export report. Check server is running.", 'error');
     }
 };
 
@@ -3109,10 +3128,12 @@ function initDashboardLayout() {
             dashboardLayout = [...tempLayout];
             try {
                 localStorage.setItem('dashboard_card_layout', JSON.stringify(dashboardLayout));
-                alert('Dashboard layout saved!');
+                const orig = saveBtn.textContent;
+                saveBtn.textContent = 'Saved!';
+                setTimeout(() => { saveBtn.textContent = orig; }, 1500);
             } catch (err) {
                 console.error('Error saving layout:', err);
-                alert('Failed to save layout.');
+                saveBtn.textContent = 'Save failed';
             }
             isLayoutDirty = false;
         });
@@ -3432,7 +3453,7 @@ function renderProjectsList(projects) {
                 updateStatus(true); // Sync dashboard
             } catch (e) {
                 console.error('Failed to set default project:', e);
-                alert('Failed to set default project.');
+                showToast('Failed to set default project.', 'error');
             }
         };
     });
@@ -3440,20 +3461,20 @@ function renderProjectsList(projects) {
     list.querySelectorAll('.category-mapping-remove').forEach(btn => {
         btn.onclick = async () => {
             const id = btn.dataset.projectId;
-            if (!confirm('Delete this project? Time logged to it will become unassigned.')) return;
-            try {
-                await fetch(`${API_BASE}/projects/${id}`, { method: 'DELETE' });
-                // If deleted project was the default, clear it
-                if (String(id) === String(defaultProjectId)) {
-                    await fetch(`${API_BASE}/settings`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ defaultProjectId: null })
-                    });
-                    defaultProjectId = null;
-                }
-                loadProjects();
-            } catch (e) { alert('Failed to delete project.'); }
+            showConfirm('Delete this project? Time logged to it will become unassigned.', async () => {
+                try {
+                    await fetch(`${API_BASE}/projects/${id}`, { method: 'DELETE' });
+                    if (String(id) === String(defaultProjectId)) {
+                        await fetch(`${API_BASE}/settings`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ defaultProjectId: null })
+                        });
+                        defaultProjectId = null;
+                    }
+                    loadProjects();
+                } catch (e) { showToast('Failed to delete project.', 'error'); }
+            });
         };
     });
 }
@@ -3465,7 +3486,7 @@ if (addProjectBtn) {
         const colorInput = document.getElementById('projectColorInput');
         const name = nameInput ? nameInput.value.trim() : '';
         const color = colorInput ? colorInput.value : '#8b5cf6';
-        if (!name) { alert('Please enter a project name'); return; }
+        if (!name) { showToast('Please enter a project name', 'warn'); return; }
         try {
             const res = await fetch(`${API_BASE}/projects`, {
                 method: 'POST',
@@ -3473,10 +3494,10 @@ if (addProjectBtn) {
                 body: JSON.stringify({ name, color })
             });
             const data = await res.json();
-            if (!res.ok) { alert(data.error || 'Failed to create project'); return; }
+            if (!res.ok) { showToast(data.error || 'Failed to create project', 'error'); return; }
             if (nameInput) nameInput.value = '';
             loadProjects();
-        } catch (e) { alert('Failed to create project.'); }
+        } catch (e) { showToast('Failed to create project.', 'error'); }
     };
 }
 
@@ -3630,13 +3651,13 @@ if (saveCloudBtn) {
             });
             const data = await res.json();
             if (!res.ok) {
-                alert(data.error || 'Failed to save cloud settings.');
+                showToast(data.error || 'Failed to save cloud settings.', 'error');
             } else if (statusEl) {
                 statusEl.textContent = data.health.ok
                     ? `✅ Connected to ${data.effectiveUrl}`
                     : `❌ Cannot reach ${data.effectiveUrl}: ${data.health.message}`;
             }
-        } catch (e) { alert('Failed to save cloud settings.'); }
+        } catch (e) { showToast('Failed to save cloud settings.', 'error'); }
         saveCloudBtn.disabled = false;
     };
 }
@@ -3649,7 +3670,7 @@ if (triggerSyncBtn) {
         try {
             await fetch(`${API_BASE}/sync-now`, { method: 'POST' });
             loadSyncStatus();
-        } catch (e) { alert('Sync failed.'); }
+        } catch (e) { showToast('Sync failed.', 'error'); }
         triggerSyncBtn.disabled = false;
         triggerSyncBtn.textContent = 'Sync Now';
     };

@@ -3,13 +3,64 @@ const cors = require('cors');
 const Database = require('better-sqlite3');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
+
+// Token secret — loaded from env or generated once per process
+const TOKEN_SECRET = process.env.TOKEN_SECRET || crypto.randomBytes(32).toString('hex');
+
+// Password helpers using Node built-in crypto (no native deps)
+function hashPassword(plain) {
+    const salt = crypto.randomBytes(16).toString('hex');
+    const hash = crypto.scryptSync(plain, salt, 64).toString('hex');
+    return `${salt}:${hash}`;
+}
+function verifyPassword(plain, stored) {
+    if (!stored || !stored.includes(':')) return false;
+    const [salt, hash] = stored.split(':');
+    try {
+        const derived = crypto.scryptSync(plain, salt, 64).toString('hex');
+        return crypto.timingSafeEqual(Buffer.from(derived, 'hex'), Buffer.from(hash, 'hex'));
+    } catch { return false; }
+}
+
+// Token helpers — HMAC-SHA256 signed, not bare base64
+function signToken(payload) {
+    const data = Buffer.from(JSON.stringify(payload)).toString('base64url');
+    const sig = crypto.createHmac('sha256', TOKEN_SECRET).update(data).digest('base64url');
+    return `${data}.${sig}`;
+}
+function verifyToken(token) {
+    if (!token) return null;
+    const raw = token.startsWith('Bearer ') ? token.slice(7) : token;
+    const dot = raw.lastIndexOf('.');
+    if (dot === -1) return null;
+    const data = raw.slice(0, dot);
+    const sig = raw.slice(dot + 1);
+    const expected = crypto.createHmac('sha256', TOKEN_SECRET).update(data).digest('base64url');
+    try {
+        if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
+        return JSON.parse(Buffer.from(data, 'base64url').toString('utf-8'));
+    } catch { return null; }
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const app = express();
-app.use(cors());
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ limit: '50mb', extended: true }));
+app.use(helmet({ contentSecurityPolicy: false }));
+app.use(cors({ origin: ['http://localhost:3000', 'app://localhost'] }));
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ limit: '10mb', extended: true }));
 
-const PORT = 3001;
+// Rate limit auth endpoints
+const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false });
+app.use('/api/auth', authLimiter);
+// Rate limit sync — agents sync frequently; still cap to prevent abuse
+const syncLimiter = rateLimit({ windowMs: 60 * 1000, max: 60, standardHeaders: true, legacyHeaders: false });
+app.use('/api/sync', syncLimiter);
+
+const PORT = process.env.PORT || 3001;
 const CLOUD_DB_DIR = path.join(__dirname, 'data');
 if (!fs.existsSync(CLOUD_DB_DIR)) {
     fs.mkdirSync(CLOUD_DB_DIR, { recursive: true });
@@ -121,6 +172,25 @@ try { db.exec("ALTER TABLE tenants ADD COLUMN office_latitude REAL DEFAULT NULL"
 try { db.exec("ALTER TABLE tenants ADD COLUMN office_longitude REAL DEFAULT NULL"); } catch(e){}
 try { db.exec("ALTER TABLE tenants ADD COLUMN office_geofence_radius REAL DEFAULT NULL"); } catch(e){}
 
+// Audit log table
+db.exec(`CREATE TABLE IF NOT EXISTS audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tenant_id INTEGER,
+    admin_id INTEGER,
+    admin_email TEXT,
+    action TEXT NOT NULL,
+    target TEXT,
+    detail TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+)`);
+
+function auditLog(req, action, target, detail) {
+    try {
+        db.prepare('INSERT INTO audit_log (tenant_id, admin_id, admin_email, action, target, detail) VALUES (?,?,?,?,?,?)')
+          .run(req.user.tenant_id || null, req.user.id, req.user.email, action, target || null, detail || null);
+    } catch(e) {}
+}
+
 // Seed initial database
 const tenantCount = db.prepare('SELECT COUNT(*) as count FROM tenants').get().count;
 if (tenantCount === 0) {
@@ -135,49 +205,26 @@ if (tenantCount === 0) {
     db.prepare('INSERT INTO policies (tenant_id, break_interval_minutes, enforce_screen_lock) VALUES (?, 60, 0)').run(t3.lastInsertRowid);
 
     // 3. Seed Admin and User accounts
-    db.prepare('INSERT INTO users (tenant_id, email, password, name, role) VALUES (?, ?, ?, ?, ?)').run(
-        t1.lastInsertRowid, 'superadmin@oozee.co.in', 'superadmin123', 'Oozee Super Admin', 'superadmin'
-    );
-    db.prepare('INSERT INTO users (tenant_id, email, password, name, role) VALUES (?, ?, ?, ?, ?)').run(
-        t1.lastInsertRowid, 'admin@oozee.co.in', 'admin123', 'Oozee Admin', 'admin'
-    );
-    db.prepare('INSERT INTO users (tenant_id, email, password, name, role) VALUES (?, ?, ?, ?, ?)').run(
-        t1.lastInsertRowid, 'employee@oozee.co.in', 'user123', 'Danish Client', 'user'
-    );
-    db.prepare('INSERT INTO users (tenant_id, email, password, name, role) VALUES (?, ?, ?, ?, ?)').run(
-        t1.lastInsertRowid, 'james@oozee.co.in', 'user123', 'James Bond', 'user'
-    );
-    db.prepare('INSERT INTO users (tenant_id, email, password, name, role, clock_in_time) VALUES (?, ?, ?, ?, ?, ?)').run(
-        t1.lastInsertRowid, 'oliver@oozee.co.in', 'user123', 'Oliver Twist', 'user', '08:25 AM'
-    );
-
-    db.prepare('INSERT INTO users (tenant_id, email, password, name, role) VALUES (?, ?, ?, ?, ?)').run(
-        t2.lastInsertRowid, 'admin@acme.com', 'admin123', 'Acme Admin', 'admin'
-    );
-    db.prepare('INSERT INTO users (tenant_id, email, password, name, role) VALUES (?, ?, ?, ?, ?)').run(
-        t2.lastInsertRowid, 'employee@acme.com', 'user123', 'Road Runner', 'user'
-    );
-
-    db.prepare('INSERT INTO users (tenant_id, email, password, name, role) VALUES (?, ?, ?, ?, ?)').run(
-        t3.lastInsertRowid, 'admin@initech.com', 'admin123', 'Initech Admin', 'admin'
-    );
-    db.prepare('INSERT INTO users (tenant_id, email, password, name, role) VALUES (?, ?, ?, ?, ?)').run(
-        t3.lastInsertRowid, 'employee@initech.com', 'user123', 'Peter Gibbons', 'user'
-    );
+    const ins = db.prepare('INSERT INTO users (tenant_id, email, password, name, role) VALUES (?, ?, ?, ?, ?)');
+    const insClk = db.prepare('INSERT INTO users (tenant_id, email, password, name, role, clock_in_time) VALUES (?, ?, ?, ?, ?, ?)');
+    ins.run(t1.lastInsertRowid, 'superadmin@oozee.co.in', hashPassword('superadmin123'), 'Oozee Super Admin', 'superadmin');
+    ins.run(t1.lastInsertRowid, 'admin@oozee.co.in', hashPassword('admin123'), 'Oozee Admin', 'admin');
+    ins.run(t1.lastInsertRowid, 'employee@oozee.co.in', hashPassword('user123'), 'Danish Client', 'user');
+    ins.run(t1.lastInsertRowid, 'james@oozee.co.in', hashPassword('user123'), 'James Bond', 'user');
+    insClk.run(t1.lastInsertRowid, 'oliver@oozee.co.in', hashPassword('user123'), 'Oliver Twist', 'user', '08:25 AM');
+    ins.run(t2.lastInsertRowid, 'admin@acme.com', hashPassword('admin123'), 'Acme Admin', 'admin');
+    ins.run(t2.lastInsertRowid, 'employee@acme.com', hashPassword('user123'), 'Road Runner', 'user');
+    ins.run(t3.lastInsertRowid, 'admin@initech.com', hashPassword('admin123'), 'Initech Admin', 'admin');
+    ins.run(t3.lastInsertRowid, 'employee@initech.com', hashPassword('user123'), 'Peter Gibbons', 'user');
 
     console.log('[Multi-Tenant Seed] Database populated with initial tenants, policies, and users.');
 }
 
-// Helper: Parse JWT Token
+// Helper: Parse and verify token
 function getUserFromToken(token) {
-    if (!token) return null;
-    try {
-        const raw = token.startsWith('Bearer ') ? token.slice(7) : token;
-        const payload = JSON.parse(Buffer.from(raw, 'base64').toString('utf-8'));
-        return db.prepare('SELECT * FROM users WHERE id = ?').get(payload.id);
-    } catch {
-        return null;
-    }
+    const payload = verifyToken(token);
+    if (!payload) return null;
+    return db.prepare('SELECT * FROM users WHERE id = ?').get(payload.id);
 }
 
 // Middleware: Require Admin or Superadmin role
@@ -190,6 +237,22 @@ function requireAdmin(req, res, next) {
     req.user = user;
     next();
 }
+
+// ── One-time migration: hash any plaintext passwords ──────────
+(function migratePasswords() {
+    const users = db.prepare("SELECT id, password FROM users").all();
+    const update = db.prepare("UPDATE users SET password = ? WHERE id = ?");
+    let count = 0;
+    db.transaction(() => {
+        for (const u of users) {
+            if (u.password && !u.password.includes(':')) {
+                update.run(hashPassword(u.password), u.id);
+                count++;
+            }
+        }
+    })();
+    if (count > 0) console.log(`[Migration] Hashed ${count} plaintext password(s).`);
+})();
 
 // ── API 1: SAML SSO Check ────────────────────────────────────
 app.post('/api/auth/saml/check', (req, res) => {
@@ -265,17 +328,15 @@ app.post('/api/auth/saml/callback', (req, res) => {
         if (!user) {
             const defaultName = email.split('@')[0].replace('.', ' ');
             const insertUser = db.prepare('INSERT INTO users (tenant_id, email, password, name, role) VALUES (?, ?, ?, ?, ?)');
-            const info = insertUser.run(tenant.id, email, 'saml-managed-account', defaultName, 'user');
+            const info = insertUser.run(tenant.id, email, hashPassword(require('crypto').randomBytes(32).toString('hex')), defaultName, 'user');
             user = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
         }
 
-        // Generate enterprise token
-        const token = Buffer.from(JSON.stringify({ id: user.id, email: user.email, role: user.role, tenant_id: user.tenant_id })).toString('base64');
-        
-        // Redirect back to local app client dashboard with JWT token param
+        const token = signToken({ id: user.id, email: user.email, role: user.role, tenant_id: user.tenant_id });
+
         res.send(`
             <script>
-                window.opener.postMessage({ samlToken: "\${token}" }, "*");
+                window.opener.postMessage({ samlToken: "${token}" }, "app://localhost");
                 window.close();
             </script>
             <p>Authentication complete. You can close this window now.</p>
@@ -288,12 +349,14 @@ app.post('/api/auth/saml/callback', (req, res) => {
 // ── API 2: Standard Login (Fallback) ─────────────────────────
 app.post('/api/auth/login', (req, res) => {
     const { email, password } = req.body;
+    if (!email || !password) return res.status(400).json({ error: 'Email and password are required' });
+    if (!EMAIL_RE.test(String(email))) return res.status(401).json({ error: 'Invalid email or password' });
     try {
-        const user = db.prepare('SELECT * FROM users WHERE email = ? AND password = ?').get(email, password);
-        if (!user) {
+        const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+        if (!user || !verifyPassword(password, user.password)) {
             return res.status(401).json({ error: 'Invalid email or password' });
         }
-        const token = Buffer.from(JSON.stringify({ id: user.id, email: user.email, role: user.role, tenant_id: user.tenant_id })).toString('base64');
+        const token = signToken({ id: user.id, email: user.email, role: user.role, tenant_id: user.tenant_id });
         db.prepare("UPDATE users SET status = 'active', last_seen = datetime('now') WHERE id = ?").run(user.id);
         res.json({
             token,
@@ -309,9 +372,7 @@ app.get('/api/policies', (req, res) => {
     const token = req.headers.authorization;
     if (!token) return res.status(401).json({ error: 'Unauthorized' });
     try {
-        const raw = token.startsWith('Bearer ') ? token.slice(7) : token;
-        const userPayload = JSON.parse(Buffer.from(raw, 'base64').toString('utf-8'));
-        const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userPayload.id);
+        const user = getUserFromToken(token);
         if (!user) return res.status(401).json({ error: 'Invalid token' });
         const policy = db.prepare('SELECT * FROM policies WHERE tenant_id = ?').get(user.tenant_id);
         const tenant = db.prepare('SELECT office_wifi_ssid, office_latitude, office_longitude, office_geofence_radius FROM tenants WHERE id = ?').get(user.tenant_id);
@@ -347,13 +408,14 @@ app.post('/api/sync', (req, res) => {
     if (!token) return res.status(401).json({ error: 'Unauthorized' });
 
     try {
-        const raw = token.startsWith('Bearer ') ? token.slice(7) : token;
-        const userPayload = JSON.parse(Buffer.from(raw, 'base64').toString('utf-8'));
-        const userId = userPayload.id;
-        const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
+        const user = getUserFromToken(token);
         if (!user) return res.status(401).json({ error: 'Invalid token: user not found' });
         const tenantId = user.tenant_id;
         const { sessions, lockEvents, appUsage } = req.body;
+
+        if ((sessions && sessions.length > 500) || (lockEvents && lockEvents.length > 500) || (appUsage && appUsage.length > 500)) {
+            return res.status(400).json({ error: 'Payload too large: max 500 items per array' });
+        }
 
         db.transaction(() => {
             let userStatus = 'active';
@@ -425,9 +487,28 @@ app.get('/api/admin/metrics', requireAdmin, (req, res) => {
         const policy = db.prepare('SELECT * FROM policies WHERE tenant_id = ?').get(tenantId);
         const employees = db.prepare("SELECT id, name, email, status, clock_in_time, clock_out_time, last_seen, avatar_url, break_interval_override, enforce_screen_lock_override FROM users WHERE tenant_id = ? AND role != 'admin' AND role != 'superadmin'").all(tenantId);
 
+        function formatDuration(sec) {
+            if (!sec || sec < 0) return '0m';
+            const hrs = Math.floor(sec / 3600);
+            const mins = Math.floor((sec % 3600) / 60);
+            return hrs > 0 ? `${hrs}h ${mins}m` : `${mins}m`;
+        }
+        function formatTime(ts) {
+            if (!ts) return '09:00 AM';
+            const d = new Date(ts.replace(' ', 'T'));
+            if (isNaN(d.getTime())) return ts;
+            let hrs = d.getHours();
+            const mins = d.getMinutes().toString().padStart(2, '0');
+            const ampm = hrs >= 12 ? 'PM' : 'AM';
+            hrs = hrs % 12 || 12;
+            return `${hrs.toString().padStart(2, '0')}:${mins} ${ampm}`;
+        }
+
+        const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString().split('T')[0];
+
         const employeeMetrics = employees.map(emp => {
-            const sessions = db.prepare('SELECT * FROM synced_sessions WHERE user_id = ?').all(emp.id);
-            const usage = db.prepare('SELECT * FROM synced_app_usage WHERE user_id = ?').all(emp.id);
+            const sessions = db.prepare("SELECT * FROM synced_sessions WHERE user_id = ? AND date >= ?").all(emp.id, thirtyDaysAgo);
+            const usage = db.prepare('SELECT app_name, SUM(total_seconds) as total_seconds FROM synced_app_usage WHERE user_id = ? GROUP BY app_name ORDER BY total_seconds DESC LIMIT 10').all(emp.id);
 
             const totalWorkSeconds = sessions
                 .filter(s => s.type === 'manual')
@@ -435,31 +516,6 @@ app.get('/api/admin/metrics', requireAdmin, (req, res) => {
 
             const totalScreenTime = sessions.reduce((acc, s) => acc + s.total_seconds, 0);
             const focusPct = totalScreenTime > 0 ? Math.min(100, Math.round((totalWorkSeconds / totalScreenTime) * 100)) : 70;
-
-            // Helper: Format duration
-            function formatDuration(sec) {
-                if (!sec || sec < 0) return '0m';
-                const hrs = Math.floor(sec / 3600);
-                const mins = Math.floor((sec % 3600) / 60);
-                if (hrs > 0) {
-                    return `${hrs}h ${mins}m`;
-                }
-                return `${mins}m`;
-            }
-
-            // Helper: Format time
-            function formatTime(ts) {
-                if (!ts) return '09:00 AM';
-                const cleanTs = ts.replace(' ', 'T');
-                const d = new Date(cleanTs);
-                if (isNaN(d.getTime())) return ts;
-                let hrs = d.getHours();
-                const mins = d.getMinutes().toString().padStart(2, '0');
-                const ampm = hrs >= 12 ? 'PM' : 'AM';
-                hrs = hrs % 12;
-                hrs = hrs ? hrs : 12;
-                return `${hrs.toString().padStart(2, '0')}:${mins} ${ampm}`;
-            }
 
             // Calculate timeline segments
             const lastSession = db.prepare('SELECT MAX(date) as last_date FROM synced_sessions WHERE user_id = ?').get(emp.id);
@@ -699,6 +755,7 @@ app.post('/api/admin/policies', requireAdmin, (req, res) => {
                 active_hours_start = excluded.active_hours_start,
                 active_hours_end = excluded.active_hours_end
         `).run(tenant_id, break_interval_minutes, enforce_screen_lock ? 1 : 0, startHours, endHours);
+        auditLog(req, 'policy_updated', `tenant:${tenant_id}`, `Break ${break_interval_minutes}min, lock=${enforce_screen_lock ? 1 : 0}, hours ${startHours}-${endHours}`);
         res.json({ success: true });
     } catch (err) {
         res.status(500).json({ error: err.message });
@@ -714,6 +771,12 @@ app.post('/api/admin/users', requireAdmin, (req, res) => {
     if (!name || !email || !password || !tenant_id) {
         return res.status(400).json({ error: 'Name, email, password, and tenant ID are required.' });
     }
+    if (!EMAIL_RE.test(String(email))) {
+        return res.status(400).json({ error: 'Invalid email address.' });
+    }
+    if (String(password).length < 8) {
+        return res.status(400).json({ error: 'Password must be at least 8 characters.' });
+    }
     const breakVal = break_interval_override !== undefined && break_interval_override !== null ? parseInt(break_interval_override) : null;
     const lockVal = enforce_screen_lock_override !== undefined && enforce_screen_lock_override !== null ? parseInt(enforce_screen_lock_override) : null;
     try {
@@ -722,8 +785,41 @@ app.post('/api/admin/users', requireAdmin, (req, res) => {
             return res.status(400).json({ error: 'User with this email already exists.' });
         }
         db.prepare('INSERT INTO users (tenant_id, name, email, password, role, break_interval_override, enforce_screen_lock_override, avatar_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-            .run(tenant_id, name, email, password, 'user', breakVal, lockVal, avatar_url || '');
+            .run(tenant_id, name, email, hashPassword(password), 'user', breakVal, lockVal, avatar_url || '');
+        auditLog(req, 'user_created', email, `Created account for ${name}`);
         res.json({ success: true });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// ── API 8a: List All Tenants (superadmin only) ────────────────
+app.get('/api/admin/tenants', requireAdmin, (req, res) => {
+    if (req.user.role !== 'superadmin') return res.status(403).json({ error: 'Superadmin only' });
+    try {
+        const tenants = db.prepare('SELECT id, name, domain, saml_enabled, logo_url FROM tenants ORDER BY name').all();
+        const result = tenants.map(t => {
+            const userCount = db.prepare("SELECT COUNT(*) as n FROM users WHERE tenant_id = ? AND role NOT IN ('admin','superadmin')").get(t.id).n;
+            const adminCount = db.prepare("SELECT COUNT(*) as n FROM users WHERE tenant_id = ? AND role = 'admin'").get(t.id).n;
+            const lastSeen = db.prepare("SELECT MAX(last_seen) as ls FROM users WHERE tenant_id = ?").get(t.id).ls;
+            const activeNow = db.prepare("SELECT COUNT(*) as n FROM users WHERE tenant_id = ? AND status = 'active'").get(t.id).n;
+            return { ...t, userCount, adminCount, lastSeen, activeNow };
+        });
+        res.json({ tenants: result });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// ── API 8b: List Users ─────────────────────────────────────────
+app.get('/api/admin/users', requireAdmin, (req, res) => {
+    let tenantId = req.user.role === 'admin' ? req.user.tenant_id : (req.query.tenant_id ? parseInt(req.query.tenant_id) : null);
+    try {
+        const query = tenantId
+            ? "SELECT id, name, email, role, status, avatar_url, last_seen, break_interval_override, enforce_screen_lock_override FROM users WHERE tenant_id = ? AND role NOT IN ('admin','superadmin') ORDER BY name"
+            : "SELECT id, name, email, role, status, avatar_url, last_seen, break_interval_override, enforce_screen_lock_override FROM users WHERE role NOT IN ('admin','superadmin') ORDER BY name";
+        const users = tenantId ? db.prepare(query).all(tenantId) : db.prepare(query).all();
+        res.json({ users });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
@@ -733,8 +829,11 @@ app.post('/api/admin/users', requireAdmin, (req, res) => {
 app.put('/api/admin/users/:id', requireAdmin, (req, res) => {
     const userId = parseInt(req.params.id);
     let { name, email, password, tenant_id, break_interval_override, enforce_screen_lock_override, avatar_url } = req.body;
+    // Always enforce tenant from token for admin; superadmin may specify tenant_id via body
     if (req.user.role === 'admin') {
         tenant_id = req.user.tenant_id;
+    } else {
+        tenant_id = tenant_id ? parseInt(tenant_id) : null;
     }
     const breakVal = break_interval_override !== undefined && break_interval_override !== null ? parseInt(break_interval_override) : null;
     const lockVal = enforce_screen_lock_override !== undefined && enforce_screen_lock_override !== null ? parseInt(enforce_screen_lock_override) : null;
@@ -743,7 +842,8 @@ app.put('/api/admin/users/:id', requireAdmin, (req, res) => {
         if (!existingUser) {
             return res.status(404).json({ error: 'User not found.' });
         }
-        if (existingUser.tenant_id !== tenant_id) {
+        // For superadmin: if tenant_id specified, verify it matches target user's tenant
+        if (tenant_id !== null && existingUser.tenant_id !== tenant_id) {
             return res.status(403).json({ error: 'Unauthorized user access.' });
         }
 
@@ -756,7 +856,7 @@ app.put('/api/admin/users/:id', requireAdmin, (req, res) => {
 
         if (password) {
             db.prepare('UPDATE users SET name = ?, email = ?, password = ?, break_interval_override = ?, enforce_screen_lock_override = ?, avatar_url = ? WHERE id = ?')
-                .run(name, email, password, breakVal, lockVal, avatar_url || '', userId);
+                .run(name, email, hashPassword(password), breakVal, lockVal, avatar_url || '', userId);
         } else {
             db.prepare('UPDATE users SET name = ?, email = ?, break_interval_override = ?, enforce_screen_lock_override = ?, avatar_url = ? WHERE id = ?')
                 .run(name, email, breakVal, lockVal, avatar_url || '', userId);
@@ -780,12 +880,14 @@ app.delete('/api/admin/users/:id', requireAdmin, (req, res) => {
             return res.status(403).json({ error: 'Unauthorized user access.' });
         }
 
+        const targetUser = db.prepare('SELECT name, email FROM users WHERE id = ?').get(userId);
         db.transaction(() => {
             db.prepare('DELETE FROM synced_sessions WHERE user_id = ?').run(userId);
             db.prepare('DELETE FROM synced_lock_events WHERE user_id = ?').run(userId);
             db.prepare('DELETE FROM synced_app_usage WHERE user_id = ?').run(userId);
             db.prepare('DELETE FROM users WHERE id = ?').run(userId);
         })();
+        auditLog(req, 'user_deleted', targetUser ? targetUser.email : String(userId), targetUser ? `Deleted ${targetUser.name}` : null);
         res.json({ success: true });
     } catch (err) {
         res.status(500).json({ error: err.message });
@@ -796,6 +898,9 @@ app.delete('/api/admin/users/:id', requireAdmin, (req, res) => {
 app.put('/api/admin/profile', requireAdmin, (req, res) => {
     const adminId = req.user.id;
     let { name, email, password, avatar_url } = req.body;
+    if (password && String(password).length < 8) {
+        return res.status(400).json({ error: 'Password must be at least 8 characters' });
+    }
     try {
         if (email) {
             const conflict = db.prepare('SELECT id FROM users WHERE email = ? AND id != ?').get(email, adminId);
@@ -806,7 +911,7 @@ app.put('/api/admin/profile', requireAdmin, (req, res) => {
         
         if (password) {
             db.prepare('UPDATE users SET name = ?, email = ?, password = ?, avatar_url = ? WHERE id = ?')
-                .run(name, email, password, avatar_url || null, adminId);
+                .run(name, email, hashPassword(password), avatar_url || null, adminId);
         } else {
             db.prepare('UPDATE users SET name = ?, email = ?, avatar_url = ? WHERE id = ?')
                 .run(name, email, avatar_url || null, adminId);
@@ -824,10 +929,13 @@ app.put('/api/profile', (req, res) => {
     if (!user) return res.status(401).json({ error: 'Unauthorized. Employee login required.' });
 
     let { password, avatar_url, name, phone, department, job_title } = req.body;
+    if (password && String(password).length < 8) {
+        return res.status(400).json({ error: 'Password must be at least 8 characters' });
+    }
     try {
         if (password) {
             db.prepare('UPDATE users SET name = ?, password = ?, avatar_url = ?, phone = ?, department = ?, job_title = ? WHERE id = ?')
-                .run(name || user.name, password, avatar_url || '', phone || null, department || null, job_title || null, user.id);
+                .run(name || user.name, hashPassword(password), avatar_url || '', phone || null, department || null, job_title || null, user.id);
         } else {
             db.prepare('UPDATE users SET name = ?, avatar_url = ?, phone = ?, department = ?, job_title = ? WHERE id = ?')
                 .run(name || user.name, avatar_url || '', phone || null, department || null, job_title || null, user.id);
@@ -854,6 +962,24 @@ app.post('/api/admin/policies/clear-overrides', requireAdmin, (req, res) => {
     }
 });
 
+// ── API 13: Audit Log ──────────────────────────────────────────
+app.get('/api/admin/audit', requireAdmin, (req, res) => {
+    try {
+        const limit = Math.min(parseInt(req.query.limit) || 50, 200);
+        let rows;
+        if (req.user.role === 'superadmin' && req.query.tenant_id) {
+            rows = db.prepare('SELECT * FROM audit_log WHERE tenant_id = ? ORDER BY created_at DESC LIMIT ?').all(parseInt(req.query.tenant_id), limit);
+        } else if (req.user.role === 'superadmin') {
+            rows = db.prepare('SELECT * FROM audit_log ORDER BY created_at DESC LIMIT ?').all(limit);
+        } else {
+            rows = db.prepare('SELECT * FROM audit_log WHERE tenant_id = ? ORDER BY created_at DESC LIMIT ?').all(req.user.tenant_id, limit);
+        }
+        res.json({ log: rows });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
 // ── Embedded Admin Dashboard HTML Console ────────────────────
 app.get('/admin', (req, res) => {
     res.send(`
@@ -869,7 +995,7 @@ app.get('/admin', (req, res) => {
         }
     </script>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+        /* system fonts — no external request */
         :root {
             --bg: #09090b;
             --surface: rgba(255, 255, 255, 0.03);
@@ -1505,8 +1631,25 @@ app.get('/admin', (req, res) => {
             opacity: 0.8;
         }
     </style>
+    <style>
+        #adminToast {
+            position: fixed; bottom: 24px; right: 24px; z-index: 9999;
+            display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+        }
+        .toast-msg {
+            background: var(--surface); border: 1px solid var(--border);
+            color: var(--text); padding: 12px 18px; border-radius: 10px;
+            font-size: 0.85rem; font-weight: 500; pointer-events: auto;
+            backdrop-filter: blur(16px); box-shadow: 0 4px 24px rgba(0,0,0,0.4);
+            animation: toastIn 0.2s ease; max-width: 320px;
+        }
+        .toast-msg.success { border-color: var(--secondary); }
+        .toast-msg.error { border-color: var(--danger); color: var(--danger); }
+        @keyframes toastIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+    </style>
 </head>
 <body>
+    <div id="adminToast"></div>
     <!-- Background Glow Orbs -->
     <div class="bg-orb orb-1"></div>
     <div class="bg-orb orb-2"></div>
@@ -1593,6 +1736,10 @@ app.get('/admin', (req, res) => {
             <div class="nav-section-title">Accounts</div>
             <div class="nav-item" data-target="usersView">
                 👥 Employees
+            </div>
+            <div class="nav-item" data-target="auditView">📋 Audit Log</div>
+            <div class="nav-item superadmin-only" data-target="tenantsView" style="display:none;">
+                🏢 Tenants
             </div>
             <div class="nav-section-title">Settings</div>
             <div class="nav-item" data-target="profileView">
@@ -1908,7 +2055,39 @@ app.get('/admin', (req, res) => {
             </div>
         </div>
 
-        <!-- 5. ADMIN PROFILE VIEW -->
+        <!-- 5. TENANTS VIEW (superadmin only) -->
+        <div id="tenantsView" class="view-pane">
+            <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
+                    <div>
+                        <h2>All Tenants</h2>
+                        <p style="color:var(--text-dim);margin:4px 0 0;font-size:0.85rem;">Overview of all registered organisations on this server.</p>
+                    </div>
+                    <button onclick="loadTenantsView()" style="background:var(--surface);border:1px solid var(--border);color:var(--text);padding:8px 14px;border-radius:8px;cursor:pointer;font-size:0.85rem;font-weight:600;font-family:inherit;">↻ Refresh</button>
+                </div>
+                <div id="tenantsTableWrap">
+                    <p style="color:var(--text-dim);text-align:center;padding:24px;">Loading tenants...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 5b. AUDIT LOG VIEW -->
+        <div id="auditView" class="view-pane">
+            <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
+                    <div>
+                        <h2>Audit Log</h2>
+                        <p style="color:var(--text-dim);margin:4px 0 0;font-size:0.85rem;">Recent admin actions on this workspace.</p>
+                    </div>
+                    <button onclick="loadAuditLog()" style="background:var(--surface);border:1px solid var(--border);color:var(--text);padding:8px 14px;border-radius:8px;cursor:pointer;font-size:0.85rem;font-weight:600;font-family:inherit;">↻ Refresh</button>
+                </div>
+                <div id="auditLogWrap">
+                    <p style="color:var(--text-dim);text-align:center;padding:24px;">Loading...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 6. ADMIN PROFILE VIEW -->
         <div id="profileView" class="view-pane">
             <div class="card" style="max-width: 600px;">
                 <h2>Admin Personal Profile</h2>
@@ -2010,6 +2189,16 @@ app.get('/admin', (req, res) => {
     </div>
 
     <script>
+        function showAdminConfirm(msg, onYes) {
+            const c = document.getElementById('adminToast');
+            if (!c) { if (confirm(msg)) onYes(); return; }
+            const el = document.createElement('div');
+            el.style.cssText = 'background:var(--surface,#1e1e2e);border:1px solid var(--border);color:var(--text);padding:14px 16px;border-radius:10px;font-size:0.85rem;pointer-events:auto;box-shadow:0 4px 16px rgba(0,0,0,0.5);max-width:340px;';
+            el.innerHTML = '<div style="margin-bottom:12px;font-weight:600;">' + msg + '</div><div style="display:flex;gap:8px;justify-content:flex-end;"><button id="acNo" style="background:var(--surface);border:1px solid var(--border);color:var(--text);padding:6px 14px;border-radius:7px;cursor:pointer;font-family:inherit;font-size:0.8rem;">Cancel</button><button id="acYes" style="background:var(--danger,#ef4444);border:none;color:#fff;padding:6px 14px;border-radius:7px;cursor:pointer;font-family:inherit;font-size:0.8rem;font-weight:700;">Confirm</button></div>';
+            c.appendChild(el);
+            el.querySelector('#acYes').onclick = () => { el.remove(); onYes(); };
+            el.querySelector('#acNo').onclick = () => el.remove();
+        }
 
         // Theme logic
         function loadAdminTheme() {
@@ -2033,11 +2222,147 @@ app.get('/admin', (req, res) => {
             item.addEventListener('click', () => {
                 document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
                 document.querySelectorAll('.view-pane').forEach(v => v.classList.remove('active'));
-
                 item.classList.add('active');
-                document.getElementById(item.getAttribute('data-target')).classList.add('active');
+                const target = item.getAttribute('data-target');
+                document.getElementById(target).classList.add('active');
+                if (target === 'usersView') loadUsersDirectory();
+                if (target === 'auditView') loadAuditLog();
+                if (target === 'tenantsView') loadTenantsView();
             });
         });
+
+        async function loadTenantsView() {
+            const token = sessionStorage.getItem('admin_token');
+            if (!token) return;
+            const wrap = document.getElementById('tenantsTableWrap');
+            wrap.innerHTML = '<p style="color:var(--text-dim);text-align:center;padding:24px;">Loading...</p>';
+            try {
+                const res = await fetch('/api/admin/tenants', { headers: { 'Authorization': token } });
+                if (!res.ok) { wrap.innerHTML = '<p style="color:var(--danger);text-align:center;padding:24px;">Failed to load tenants.</p>'; return; }
+                const data = await res.json();
+                if (!data.tenants || data.tenants.length === 0) {
+                    wrap.innerHTML = '<p style="color:var(--text-dim);text-align:center;padding:24px;">No tenants found.</p>'; return;
+                }
+                let html = '<table style="width:100%;border-collapse:collapse;">' +
+                    '<thead><tr style="border-bottom:2px solid var(--border);text-align:left;">' +
+                    '<th style="padding:12px;">Organisation</th>' +
+                    '<th style="padding:12px;">Domain</th>' +
+                    '<th style="padding:12px;">Employees</th>' +
+                    '<th style="padding:12px;">Active Now</th>' +
+                    '<th style="padding:12px;">SAML</th>' +
+                    '<th style="padding:12px;">Last Activity</th>' +
+                    '</tr></thead><tbody>';
+                data.tenants.forEach(t => {
+                    const samlBadge = t.saml_enabled ? '<span style="color:var(--secondary);font-weight:700;font-size:0.75rem;">ON</span>' : '<span style="color:var(--text-dim);font-size:0.75rem;">OFF</span>';
+                    const lastSeen = t.lastSeen ? new Date(t.lastSeen).toLocaleString() : '—';
+                    const logoHtml = t.logo_url
+                        ? '<img src="' + t.logo_url + '" style="width:22px;height:22px;border-radius:4px;object-fit:cover;vertical-align:middle;margin-right:8px;">'
+                        : '<span style="display:inline-block;width:22px;height:22px;border-radius:4px;background:var(--primary-dim);color:var(--primary);font-weight:700;font-size:0.7rem;text-align:center;line-height:22px;vertical-align:middle;margin-right:8px;">' + t.name[0] + '</span>';
+                    html += '<tr style="border-bottom:1px solid var(--border);">' +
+                        '<td style="padding:12px;font-weight:700;">' + logoHtml + t.name + '</td>' +
+                        '<td style="padding:12px;color:var(--text-dim);font-size:0.9rem;">@' + t.domain + '</td>' +
+                        '<td style="padding:12px;">' + t.userCount + ' <span style="color:var(--text-dim);font-size:0.8rem;">(' + t.adminCount + ' admin)</span></td>' +
+                        '<td style="padding:12px;"><span style="color:var(--secondary);font-weight:700;">' + t.activeNow + '</span></td>' +
+                        '<td style="padding:12px;">' + samlBadge + '</td>' +
+                        '<td style="padding:12px;color:var(--text-dim);font-size:0.8rem;">' + lastSeen + '</td>' +
+                        '</tr>';
+                });
+                html += '</tbody></table>';
+                wrap.innerHTML = html;
+            } catch (err) {
+                wrap.innerHTML = '<p style="color:var(--danger);text-align:center;padding:24px;">Error: ' + err.message + '</p>';
+            }
+        }
+
+        function timeAgo(ts) {
+            const diff = Math.floor((Date.now() - new Date(ts).getTime()) / 1000);
+            if (diff < 60) return diff + 's ago';
+            if (diff < 3600) return Math.floor(diff/60) + 'm ago';
+            if (diff < 86400) return Math.floor(diff/3600) + 'h ago';
+            return Math.floor(diff/86400) + 'd ago';
+        }
+
+        async function loadAuditLog() {
+            const token = sessionStorage.getItem('admin_token');
+            if (!token) return;
+            const wrap = document.getElementById('auditLogWrap');
+            wrap.innerHTML = '<p style="color:var(--text-dim);text-align:center;padding:24px;">Loading...</p>';
+            try {
+                const res = await fetch('/api/admin/audit?limit=100', { headers: { 'Authorization': token } });
+                if (!res.ok) { wrap.innerHTML = '<p style="color:var(--danger);text-align:center;padding:24px;">Failed to load audit log.</p>'; return; }
+                const data = await res.json();
+                if (!data.log || data.log.length === 0) { wrap.innerHTML = '<p style="color:var(--text-dim);text-align:center;padding:24px;">No audit entries yet.</p>'; return; }
+                const ACTION_LABEL = { user_created:'User Created', user_deleted:'User Deleted', policy_updated:'Policy Updated' };
+                let html = '<table style="width:100%;border-collapse:collapse;font-size:0.85rem;">' +
+                    '<thead><tr style="border-bottom:2px solid var(--border);text-align:left;">' +
+                    '<th style="padding:10px 12px;color:var(--text-dim);font-weight:600;">Time</th>' +
+                    '<th style="padding:10px 12px;color:var(--text-dim);font-weight:600;">Admin</th>' +
+                    '<th style="padding:10px 12px;color:var(--text-dim);font-weight:600;">Action</th>' +
+                    '<th style="padding:10px 12px;color:var(--text-dim);font-weight:600;">Target</th>' +
+                    '<th style="padding:10px 12px;color:var(--text-dim);font-weight:600;">Detail</th>' +
+                    '</tr></thead><tbody>';
+                data.log.forEach(e => {
+                    const actionColor = e.action === 'user_deleted' ? 'var(--danger)' : e.action === 'user_created' ? 'var(--secondary)' : 'var(--primary)';
+                    html += '<tr style="border-bottom:1px solid var(--border);">' +
+                        '<td style="padding:10px 12px;color:var(--text-dim);white-space:nowrap;">' + timeAgo(e.created_at) + '</td>' +
+                        '<td style="padding:10px 12px;font-weight:600;">' + (e.admin_email || '—') + '</td>' +
+                        '<td style="padding:10px 12px;"><span style="font-size:0.75rem;font-weight:700;padding:2px 8px;border-radius:5px;background:' + actionColor + '22;color:' + actionColor + ';">' + (ACTION_LABEL[e.action] || e.action) + '</span></td>' +
+                        '<td style="padding:10px 12px;color:var(--text-dim);">' + (e.target || '—') + '</td>' +
+                        '<td style="padding:10px 12px;color:var(--text-dim);">' + (e.detail || '—') + '</td>' +
+                        '</tr>';
+                });
+                html += '</tbody></table>';
+                wrap.innerHTML = html;
+            } catch (err) {
+                wrap.innerHTML = '<p style="color:var(--danger);text-align:center;padding:24px;">Error: ' + err.message + '</p>';
+            }
+        }
+
+        async function loadUsersDirectory() {
+            const token = sessionStorage.getItem('admin_token');
+            if (!token) return;
+            try {
+                const url = '/api/admin/users' + (currentTenantId ? '?tenant_id=' + currentTenantId : '');
+                const res = await fetch(url, { headers: { 'Authorization': token } });
+                if (!res.ok) return;
+                const data = await res.json();
+                window.currentEmployeesList = data.users.map(u => ({
+                    ...u,
+                    totalWorkHours: '--',
+                    clockIn: '--',
+                    focusPct: 0,
+                    appUsage: [],
+                    timelineSegments: []
+                }));
+                const tableBody = document.querySelector('#employeeAdminTable tbody');
+                tableBody.innerHTML = '';
+                if (data.users.length === 0) {
+                    tableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px; color:var(--text-dim);">No employee accounts registered.</td></tr>';
+                    return;
+                }
+                data.users.forEach((emp, index) => {
+                    const row = document.createElement('tr');
+                    row.style.borderBottom = '1px solid var(--border)';
+                    const hasOverride = emp.break_interval_override !== null || emp.enforce_screen_lock_override !== null;
+                    const overrideBadge = hasOverride ? ' <span style="font-size:0.65rem;font-weight:700;padding:2px 6px;border-radius:4px;background:var(--primary-dim);color:var(--primary);margin-left:6px;vertical-align:middle;">Override</span>' : '';
+                    const statusClass = emp.status === 'active' ? 'active' : (emp.status === 'idle' ? 'idle' : 'offline');
+                    const statusHtml = '<span class="status-pill ' + statusClass + '"><span class="status-dot"></span>' + (emp.status || 'offline').toUpperCase() + '</span>';
+                    const avatarHtml = '<div style="display:flex;align-items:center;gap:10px;"><img src="' + (emp.avatar_url || '') + '" onerror="handleAvatarError(this)" style="width:28px;height:28px;border-radius:50%;object-fit:cover;background:var(--border);border:1px solid var(--border);"><span style="font-weight:700;color:var(--text);">' + emp.name + overrideBadge + '</span></div>';
+                    row.innerHTML = '<td style="padding:12px;">' + avatarHtml + '</td>' +
+                        '<td style="padding:12px;color:var(--text-dim);font-size:0.9rem;">' + emp.email + '</td>' +
+                        '<td style="padding:12px;">' + statusHtml + '</td>' +
+                        '<td style="padding:12px;">--</td>' +
+                        '<td style="padding:12px;">--</td>' +
+                        '<td style="padding:12px;text-align:right;white-space:nowrap;">' +
+                            '<button onclick="openEditUserModal(' + index + ')" style="background:var(--primary-dim);color:var(--primary);padding:6px 12px;font-size:0.75rem;border-radius:6px;cursor:pointer;margin-right:8px;border:1px solid transparent;font-weight:600;font-family:inherit;">Edit</button>' +
+                            '<button onclick="handleDeleteUser(' + emp.id + ')" style="background:rgba(239,68,68,0.08);color:var(--danger);padding:6px 12px;font-size:0.75rem;border-radius:6px;cursor:pointer;border:1px solid transparent;font-weight:600;font-family:inherit;">Delete</button>' +
+                        '</td>';
+                    tableBody.appendChild(row);
+                });
+            } catch (err) {
+                console.error('loadUsersDirectory error:', err);
+            }
+        }
 
         // Tooltip logic
         const tooltip = document.getElementById('timelineTooltip');
@@ -2055,6 +2380,15 @@ app.get('/admin', (req, res) => {
         let selectedTenantData = null;
         let isSamlEnabled = false;
         let samlSsoUrl = null;
+
+        function showToast(msg, type = 'success', ms = 3000) {
+            const container = document.getElementById('adminToast');
+            const el = document.createElement('div');
+            el.className = 'toast-msg ' + type;
+            el.textContent = msg;
+            container.appendChild(el);
+            setTimeout(() => el.remove(), ms);
+        }
 
         // Check authentication state
         function checkAdminAuth() {
@@ -2074,7 +2408,11 @@ app.get('/admin', (req, res) => {
             document.querySelector('.main-container').style.display = 'flex';
             document.getElementById('sidebarAdminName').textContent = adminName || 'Admin';
             document.getElementById('sidebarAdminRole').textContent = adminRole === 'superadmin' ? 'Super Admin' : 'Company Admin';
-            
+            // Show tenants nav only for superadmin
+            document.querySelectorAll('.superadmin-only').forEach(el => {
+                el.style.display = adminRole === 'superadmin' ? 'flex' : 'none';
+            });
+
             return true;
         }
 
@@ -2396,7 +2734,7 @@ app.get('/admin', (req, res) => {
                     };
                     
                     const statusClass = emp.status === 'active' ? 'active' : (emp.status === 'idle' ? 'idle' : 'offline');
-                    const statusHtml = '<span class="status-pill ' + statusClass + '"><span class="status-dot"></span>' + emp.status.toUpperCase() + '</span>';
+                    const statusHtml = '<span class="status-pill ' + statusClass + '"><span class="status-dot"></span>' + (emp.status || 'offline').toUpperCase() + '</span>';
                     
                     const hasOverride = emp.break_interval_override !== null || emp.enforce_screen_lock_override !== null;
                     const overrideBadge = hasOverride ? ' <span style="font-size:0.65rem; font-weight:700; padding:2px 6px; border-radius:4px; background:var(--primary-dim); color:var(--primary); margin-left:6px; vertical-align:middle; text-transform:uppercase;">Override</span>' : '';
@@ -2483,14 +2821,14 @@ app.get('/admin', (req, res) => {
                 });
 
                 if (res.ok && resBranding.ok) {
-                    alert('SAML, branding, and geofencing configurations updated successfully!');
+                    showToast('SAML, branding, and geofencing updated.');
                     await fetchTenants();
                 } else {
                     const errText = !res.ok ? await res.text() : await resBranding.text();
-                    alert('Save settings failed: ' + errText);
+                    showToast('Save failed: ' + errText, 'error', 5000);
                 }
             } catch (err) {
-                alert('Save settings failed: ' + err.message);
+                showToast('Save failed: ' + err.message, 'error', 5000);
             }
         });
 
@@ -2512,11 +2850,14 @@ app.get('/admin', (req, res) => {
                     body: JSON.stringify({ tenant_id: currentTenantId, break_interval_minutes, enforce_screen_lock, active_hours_start, active_hours_end })
                 });
                 if (res.ok) {
-                    alert('Tenant policy deployed successfully!');
+                    showToast('Policy deployed successfully.');
                     await loadTenantMetrics();
+                } else {
+                    const d = await res.json().catch(() => ({}));
+                    showToast('Policy deployment failed: ' + (d.error || res.status), 'error', 5000);
                 }
             } catch (err) {
-                alert('Policy deployment failed: ' + err.message);
+                showToast('Policy deployment failed: ' + err.message, 'error', 5000);
             }
         });
 
@@ -2747,8 +3088,7 @@ app.get('/admin', (req, res) => {
 
         function exportEmployeeCSV() {
             if (!window.currentEmployeesList || window.currentEmployeesList.length === 0) {
-                alert('No employee data available to export.');
-                return;
+                showToast('No employee data to export.', 'error'); return;
             }
             
             function formatDuration(sec) {
@@ -2946,7 +3286,7 @@ app.get('/admin', (req, res) => {
             const userId = document.getElementById('modalUserId').value;
             const name = document.getElementById('modalUserName').value.trim();
             const email = document.getElementById('modalUserEmail').value.trim();
-            const password = document.getElementById('modalUserPassword').value.trim();
+            const password = document.getElementById('modalUserPassword').value;
             const modalError = document.getElementById('userModalError');
 
             const customBreak = document.getElementById('userCustomBreak').checked;
@@ -2979,6 +3319,7 @@ app.get('/admin', (req, res) => {
                 const data = await res.json();
                 if (res.ok) {
                     closeUserModal();
+                    showToast(userId ? 'Account updated.' : 'Account created.');
                     await loadTenantMetrics();
                 } else {
                     modalError.textContent = data.error || 'Failed to save user account.';
@@ -2990,25 +3331,25 @@ app.get('/admin', (req, res) => {
             }
         }
 
-        async function handleDeleteUser(userId) {
-            if (!confirm('Are you sure you want to permanently delete this employee account? All associated tracking history will be removed.')) {
-                return;
-            }
-            const token = sessionStorage.getItem('admin_token');
-            try {
-                const res = await fetch('/api/admin/users/' + userId, {
-                    method: 'DELETE',
-                    headers: { 'Authorization': token }
-                });
-                const data = await res.json();
-                if (res.ok) {
-                    await loadTenantMetrics();
-                } else {
-                    alert(data.error || 'Failed to delete user.');
+        function handleDeleteUser(userId) {
+            showAdminConfirm('Permanently delete this employee account? All tracking history will be removed.', async () => {
+                const token = sessionStorage.getItem('admin_token');
+                try {
+                    const res = await fetch('/api/admin/users/' + userId, {
+                        method: 'DELETE',
+                        headers: { 'Authorization': token }
+                    });
+                    const data = await res.json();
+                    if (res.ok) {
+                        showToast('Employee account deleted.');
+                        await loadTenantMetrics();
+                    } else {
+                        showToast(data.error || 'Failed to delete user.', 'error', 5000);
+                    }
+                } catch (err) {
+                    showToast('Connection error: ' + err.message, 'error', 5000);
                 }
-            } catch (err) {
-                alert('Connection error: ' + err.message);
-            }
+            });
         }
 
         // Profile Settings Helpers
@@ -3059,12 +3400,12 @@ app.get('/admin', (req, res) => {
             const name = document.getElementById('profileName').value.trim();
             const email = document.getElementById('profileEmail').value.trim();
             const avatar_url = document.getElementById('profileAvatarUrl').value.trim();
-            const password = document.getElementById('profilePassword').value.trim();
+            const password = document.getElementById('profilePassword').value;
             const successAlert = document.getElementById('profileSuccess');
             const errorAlert = document.getElementById('profileError');
 
-            successAlert.style.display = 'none';
-            errorAlert.style.display = 'none';
+            if (successAlert) successAlert.style.display = 'none';
+            if (errorAlert) errorAlert.style.display = 'none';
 
             const payload = { name, email, avatar_url };
             if (password) {
@@ -3099,10 +3440,8 @@ app.get('/admin', (req, res) => {
         }
 
         // Force Policy overrides bulk reset
-        async function handleForceGlobalPolicy() {
-            if (!confirm('Are you sure you want to clear all individual user policy overrides and force the global policy across all employee devices?')) {
-                return;
-            }
+        function handleForceGlobalPolicy() {
+            showAdminConfirm('Clear all individual user policy overrides? All devices will inherit the global policy.', async () => {
             const token = sessionStorage.getItem('admin_token');
             try {
                 const res = await fetch('/api/admin/policies/clear-overrides', {
@@ -3115,14 +3454,15 @@ app.get('/admin', (req, res) => {
                 });
                 const data = await res.json();
                 if (res.ok) {
-                    alert('All individual employee policy overrides have been successfully cleared!');
+                    showToast('All policy overrides cleared.');
                     await loadTenantMetrics();
                 } else {
-                    alert(data.error || 'Failed to clear policy overrides.');
+                    showToast(data.error || 'Failed to clear overrides.', 'error', 5000);
                 }
             } catch (err) {
-                alert('Connection error: ' + err.message);
+                showToast('Connection error: ' + err.message, 'error', 5000);
             }
+            });
         }
 
         // Initialize loading
