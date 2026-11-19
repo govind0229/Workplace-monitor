@@ -861,6 +861,7 @@ app.put('/api/admin/users/:id', requireAdmin, (req, res) => {
             db.prepare('UPDATE users SET name = ?, email = ?, break_interval_override = ?, enforce_screen_lock_override = ?, avatar_url = ? WHERE id = ?')
                 .run(name, email, breakVal, lockVal, avatar_url || '', userId);
         }
+        auditLog(req, 'user_updated', email || String(userId), `Updated account for ${name}`);
         res.json({ success: true });
     } catch (err) {
         res.status(500).json({ error: err.message });
@@ -2684,7 +2685,7 @@ app.get('/admin', (req, res) => {
                     tr.onclick = () => selectEmployee(emp.id);
                     
                     const statusClass = emp.status === 'active' ? 'active' : (emp.status === 'idle' ? 'idle' : 'offline');
-                    const statusLabel = emp.status.toUpperCase();
+                    const statusLabel = (emp.status || 'offline').toUpperCase();
                     const initial = emp.name.slice(0,1).toUpperCase();
                     const userProfile = '<div class="timeline-user-profile">' +
                         '<div class="user-avatar" style="background:#e0f2fe; color:var(--accent); font-size:0.8rem; font-weight:700;">' + initial + '</div>' +
@@ -2879,7 +2880,7 @@ app.get('/admin', (req, res) => {
 
             document.getElementById('wellName').textContent = emp.name;
             const statusClass = emp.status === 'active' ? 'active' : (emp.status === 'idle' ? 'idle' : 'offline');
-            const statusLabel = emp.status === 'active' ? 'ACTIVE' : emp.status.toUpperCase();
+            const statusLabel = emp.status === 'active' ? 'ACTIVE' : (emp.status || 'offline').toUpperCase();
             
             const wellStatus = document.getElementById('wellStatus');
             wellStatus.className = 'status-pill ' + statusClass;

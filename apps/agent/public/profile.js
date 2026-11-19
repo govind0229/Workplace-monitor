@@ -20,7 +20,6 @@ function handleProfilePhotoUpload(input) {
 
 // Called by Swift after native image picker completes
 window.__onImagePickerResult = function(dataUrl, fileName) {
-    console.log('[Profile] __onImagePickerResult called, fileName:', fileName);
     const avatarUrlInput = document.getElementById('profilePageAvatarUrl');
     const avatarPreview = document.getElementById('profilePageAvatar');
     const fileNameLabel = document.getElementById('profilePageFileName');
@@ -32,12 +31,9 @@ window.__onImagePickerResult = function(dataUrl, fileName) {
 function openPhotoChooser() {
     // Use native Swift image picker if available (WKWebView)
     if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.openImagePicker) {
-        console.log('[Profile] Using native image picker');
         window.webkit.messageHandlers.openImagePicker.postMessage('open');
         return;
     }
-    // Web fallback: hidden file input
-    console.log('[Profile] Using file input fallback');
     var fileInput = document.getElementById('profilePagePhotoFileFallback');
     if (!fileInput) {
         fileInput = document.createElement('input');
@@ -57,17 +53,18 @@ async function saveProfilePage() {
     const phone = document.getElementById('profilePagePhone').value.trim();
     const department = document.getElementById('profilePageDepartment').value.trim();
     const job_title = document.getElementById('profilePageJobTitle').value.trim();
-    const password = document.getElementById('profilePagePassword').value.trim();
-    const confirmPassword = document.getElementById('profilePageConfirmPassword').value.trim();
+    const password = document.getElementById('profilePagePassword').value;
+    const confirmPassword = document.getElementById('profilePageConfirmPassword').value;
     const successAlert = document.getElementById('profilePageSuccess');
     const errorAlert = document.getElementById('profilePageError');
 
-    successAlert.style.display = 'none';
-    errorAlert.style.display = 'none';
+    if (successAlert) successAlert.style.display = 'none';
+    if (errorAlert) errorAlert.style.display = 'none';
+
+    const showError = (msg) => { if (errorAlert) { errorAlert.textContent = msg; errorAlert.style.display = 'block'; } };
 
     if (password && password !== confirmPassword) {
-        errorAlert.textContent = 'Passwords do not match.';
-        errorAlert.style.display = 'block';
+        showError('Passwords do not match.');
         return;
     }
 
@@ -82,10 +79,9 @@ async function saveProfilePage() {
         });
         const data = await res.json();
         if (res.ok) {
-            successAlert.style.display = 'block';
+            if (successAlert) successAlert.style.display = 'block';
             document.getElementById('profilePagePassword').value = '';
             document.getElementById('profilePageConfirmPassword').value = '';
-            // Production API returns { success, user: { avatarUrl, name } }
             const user = data.user || data;
             const savedAvatar = user.avatarUrl || user.avatar_url || avatar_url;
             const savedName = user.name || data.name;
@@ -94,12 +90,10 @@ async function saveProfilePage() {
             const headerLabel = document.getElementById('enterpriseUserLabel');
             if (headerLabel && savedName) headerLabel.textContent = savedName;
         } else {
-            errorAlert.textContent = data.error || 'Failed to update profile settings.';
-            errorAlert.style.display = 'block';
+            showError(data.error || 'Failed to update profile settings.');
         }
     } catch (err) {
-        errorAlert.textContent = 'Connection error: ' + err.message;
-        errorAlert.style.display = 'block';
+        showError('Connection error: ' + err.message);
     }
 }
 
