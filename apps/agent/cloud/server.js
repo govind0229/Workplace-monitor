@@ -743,6 +743,10 @@ app.post('/api/admin/policies', requireAdmin, (req, res) => {
     if (req.user.role === 'admin') {
         tenant_id = req.user.tenant_id;
     }
+    const breakMins = parseInt(break_interval_minutes);
+    if (!breakMins || breakMins < 1 || breakMins > 480) {
+        return res.status(400).json({ error: 'break_interval_minutes must be between 1 and 480' });
+    }
     const startHours = active_hours_start || '09:00';
     const endHours = active_hours_end || '18:00';
     try {
@@ -754,8 +758,8 @@ app.post('/api/admin/policies', requireAdmin, (req, res) => {
                 enforce_screen_lock = excluded.enforce_screen_lock,
                 active_hours_start = excluded.active_hours_start,
                 active_hours_end = excluded.active_hours_end
-        `).run(tenant_id, break_interval_minutes, enforce_screen_lock ? 1 : 0, startHours, endHours);
-        auditLog(req, 'policy_updated', `tenant:${tenant_id}`, `Break ${break_interval_minutes}min, lock=${enforce_screen_lock ? 1 : 0}, hours ${startHours}-${endHours}`);
+        `).run(tenant_id, breakMins, enforce_screen_lock ? 1 : 0, startHours, endHours);
+        auditLog(req, 'policy_updated', `tenant:${tenant_id}`, `Break ${breakMins}min, lock=${enforce_screen_lock ? 1 : 0}, hours ${startHours}-${endHours}`);
         res.json({ success: true });
     } catch (err) {
         res.status(500).json({ error: err.message });
