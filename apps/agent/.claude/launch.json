@@ -1,0 +1,19 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "cloud-admin",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "PORT=4099 node cloud/server.js"],
+      "port": 4099,
+      "url": "http://localhost:4099/admin"
+    },
+    {
+      "name": "agent-app",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "node server.js"],
+      "port": 3000,
+      "url": "http://localhost:3000/wellbeing.html"
+    }
+  ]
+}

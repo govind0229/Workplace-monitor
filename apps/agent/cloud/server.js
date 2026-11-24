@@ -900,6 +900,26 @@ app.delete('/api/admin/users/:id', requireAdmin, (req, res) => {
     }
 });
 
+// ── API 10a: Deactivate / Reactivate Employee User ────────────
+app.put('/api/admin/users/:id/status', requireAdmin, (req, res) => {
+    const userId = parseInt(req.params.id);
+    const { active } = req.body;
+    if (typeof active !== 'boolean') return res.status(400).json({ error: 'active (boolean) is required' });
+    const newStatus = active ? 'active' : 'inactive';
+    try {
+        const existing = db.prepare('SELECT tenant_id, email, name FROM users WHERE id = ?').get(userId);
+        if (!existing) return res.status(404).json({ error: 'User not found.' });
+        if (req.user.role === 'admin' && existing.tenant_id !== req.user.tenant_id) {
+            return res.status(403).json({ error: 'Unauthorized user access.' });
+        }
+        db.prepare("UPDATE users SET status = ? WHERE id = ?").run(newStatus, userId);
+        auditLog(req, active ? 'user_activated' : 'user_deactivated', existing.email, `${active ? 'Activated' : 'Deactivated'} ${existing.name}`);
+        res.json({ success: true, status: newStatus });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
 // ── API 11: Update Admin Profile Settings ─────────────────────
 app.put('/api/admin/profile', requireAdmin, (req, res) => {
     const adminId = req.user.id;
@@ -2298,7 +2318,7 @@ app.get('/admin', (req, res) => {
             return Math.floor(diff/86400) + 'd ago';
         }
 
-        const ACTION_LABEL = { user_created:'User Created', user_updated:'User Updated', user_deleted:'User Deleted', policy_updated:'Policy Updated' };
+        const ACTION_LABEL = { user_created:'User Created', user_updated:'User Updated', user_deleted:'User Deleted', user_activated:'User Activated', user_deactivated:'User Deactivated', policy_updated:'Policy Updated' };
         window._auditLogData = [];
 
         function renderAuditRows(rows) {
@@ -2382,17 +2402,24 @@ app.get('/admin', (req, res) => {
                     row.style.borderBottom = '1px solid var(--border)';
                     const hasOverride = emp.break_interval_override !== null || emp.enforce_screen_lock_override !== null;
                     const overrideBadge = hasOverride ? ' <span style="font-size:0.65rem;font-weight:700;padding:2px 6px;border-radius:4px;background:var(--primary-dim);color:var(--primary);margin-left:6px;vertical-align:middle;">Override</span>' : '';
-                    const statusClass = emp.status === 'active' ? 'active' : (emp.status === 'idle' ? 'idle' : 'offline');
+                    const isInactive = emp.status === 'inactive';
+                    const statusClass = isInactive ? 'offline' : (emp.status === 'active' ? 'active' : (emp.status === 'idle' ? 'idle' : 'offline'));
                     const statusHtml = '<span class="status-pill ' + statusClass + '"><span class="status-dot"></span>' + (emp.status || 'offline').toUpperCase() + '</span>';
-                    const avatarHtml = '<div style="display:flex;align-items:center;gap:10px;"><img src="' + (emp.avatar_url || '') + '" onerror="handleAvatarError(this)" style="width:28px;height:28px;border-radius:50%;object-fit:cover;background:var(--border);border:1px solid var(--border);"><span style="font-weight:700;color:var(--text);">' + emp.name + overrideBadge + '</span></div>';
+                    const inactiveBadge = isInactive ? ' <span style="font-size:0.65rem;font-weight:700;padding:2px 6px;border-radius:4px;background:rgba(239,68,68,0.1);color:var(--danger);margin-left:4px;">INACTIVE</span>' : '';
+                    const avatarHtml = '<div style="display:flex;align-items:center;gap:10px;"><img src="' + (emp.avatar_url || '') + '" onerror="handleAvatarError(this)" style="width:28px;height:28px;border-radius:50%;object-fit:cover;background:var(--border);border:1px solid var(--border);' + (isInactive ? 'opacity:0.4;' : '') + '"><span style="font-weight:700;color:' + (isInactive ? 'var(--text-dim)' : 'var(--text)') + ';">' + emp.name + overrideBadge + inactiveBadge + '</span></div>';
+                    const toggleLabel = isInactive ? 'Activate' : 'Deactivate';
+                    const toggleStyle = isInactive
+                        ? 'background:rgba(16,185,129,0.1);color:var(--secondary);padding:6px 10px;font-size:0.75rem;border-radius:6px;cursor:pointer;margin-right:4px;border:1px solid transparent;font-weight:600;font-family:inherit;'
+                        : 'background:rgba(245,158,11,0.1);color:#f59e0b;padding:6px 10px;font-size:0.75rem;border-radius:6px;cursor:pointer;margin-right:4px;border:1px solid transparent;font-weight:600;font-family:inherit;';
                     row.innerHTML = '<td style="padding:12px;">' + avatarHtml + '</td>' +
                         '<td style="padding:12px;color:var(--text-dim);font-size:0.9rem;">' + emp.email + '</td>' +
                         '<td style="padding:12px;">' + statusHtml + '</td>' +
                         '<td style="padding:12px;">--</td>' +
                         '<td style="padding:12px;">--</td>' +
                         '<td style="padding:12px;text-align:right;white-space:nowrap;">' +
-                            '<button onclick="openEditUserModal(' + index + ')" style="background:var(--primary-dim);color:var(--primary);padding:6px 12px;font-size:0.75rem;border-radius:6px;cursor:pointer;margin-right:8px;border:1px solid transparent;font-weight:600;font-family:inherit;">Edit</button>' +
-                            '<button onclick="handleDeleteUser(' + emp.id + ')" style="background:rgba(239,68,68,0.08);color:var(--danger);padding:6px 12px;font-size:0.75rem;border-radius:6px;cursor:pointer;border:1px solid transparent;font-weight:600;font-family:inherit;">Delete</button>' +
+                            '<button onclick="openEditUserModal(' + index + ')" style="background:var(--primary-dim);color:var(--primary);padding:6px 10px;font-size:0.75rem;border-radius:6px;cursor:pointer;margin-right:4px;border:1px solid transparent;font-weight:600;font-family:inherit;">Edit</button>' +
+                            '<button onclick="handleToggleUserStatus(' + emp.id + ',' + !isInactive + ')" style="' + toggleStyle + '">' + toggleLabel + '</button>' +
+                            '<button onclick="handleDeleteUser(' + emp.id + ')" style="background:rgba(239,68,68,0.08);color:var(--danger);padding:6px 10px;font-size:0.75rem;border-radius:6px;cursor:pointer;border:1px solid transparent;font-weight:600;font-family:inherit;">Delete</button>' +
                         '</td>';
                     tableBody.appendChild(row);
                 });

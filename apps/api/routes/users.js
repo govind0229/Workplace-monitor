@@ -4,6 +4,7 @@ const prisma = require('../lib/prisma');
 const { authenticate, requireRole } = require('../middleware/auth');
 
 const router = express.Router();
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // All user/agent management is admin-scoped to the caller's own company.
 router.use(authenticate, requireRole('ADMIN', 'MANAGER'));
@@ -42,6 +43,9 @@ router.post('/', async (req, res) => {
     const { name, email, password, role, avatarUrl } = req.body;
     if (!name || !email || !password || !role) {
       return res.status(400).json({ error: 'name, email, password and role are required' });
+    }
+    if (!EMAIL_RE.test(String(email))) {
+      return res.status(400).json({ error: 'Invalid email address' });
     }
     const allowedRoles = req.user.role === 'ADMIN'
       ? ['ADMIN', 'MANAGER', 'EMPLOYEE']

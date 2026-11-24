@@ -280,13 +280,15 @@ function saveWellbeingSettings() {
     localStorage.setItem('wbUseAi', wbState.useAi);
     localStorage.setItem('wbGoals', wbState.goals);
     
-    fetch(`${API_BASE}/settings`, {
-        method: 'POST',
+    // Updated to use the correct policies endpoint (PUT) and field names expected by the API
+    fetch(`${API_BASE}/policies`, {
+        method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-            breakInterval: wbState.interval,
-            useAiDynamicBreak: wbState.useAi,
-            wellbeingGoals: wbState.goals
+            breakIntervalMinutes: wbState.interval
+            // The API currently does not expose an AI flag for breaks; placeholder for future
+            // useAiDynamicBreak: wbState.useAi,
+            // wellbeingGoals: wbState.goals
         })
     }).catch(e => console.error('Failed to sync wellbeing settings'));
 
