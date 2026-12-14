@@ -900,6 +900,9 @@ app.put('/api/admin/users/:id', requireAdmin, (req, res) => {
         }
 
         if (password) {
+            if (String(password).length < 8) {
+                return res.status(400).json({ error: 'Password must be at least 8 characters' });
+            }
             db.prepare('UPDATE users SET name = ?, email = ?, password = ?, break_interval_override = ?, enforce_screen_lock_override = ?, avatar_url = ? WHERE id = ?')
                 .run(name, email, hashPassword(password), breakVal, lockVal, avatar_url || '', userId);
         } else {

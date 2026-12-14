@@ -97,8 +97,15 @@ router.put('/', authenticate, requireRole('ADMIN'), async (req, res) => {
     policyUpdateData.breakIntervalMinutes = parsed;
   }
     if (enforceScreenLock !== undefined) policyUpdateData.enforceScreenLock = enforceScreenLock ? 1 : 0;
-    if (activeHoursStart !== undefined) policyUpdateData.activeHoursStart = activeHoursStart;
-    if (activeHoursEnd !== undefined) policyUpdateData.activeHoursEnd = activeHoursEnd;
+    const TIME_RE = /^\d{2}:\d{2}$/;
+    if (activeHoursStart !== undefined) {
+      if (!TIME_RE.test(String(activeHoursStart))) return res.status(400).json({ error: 'activeHoursStart must be HH:MM' });
+      policyUpdateData.activeHoursStart = activeHoursStart;
+    }
+    if (activeHoursEnd !== undefined) {
+      if (!TIME_RE.test(String(activeHoursEnd))) return res.status(400).json({ error: 'activeHoursEnd must be HH:MM' });
+      policyUpdateData.activeHoursEnd = activeHoursEnd;
+    }
 
     const updatedPolicy = await prisma.policy.upsert({
       where: { companyId },

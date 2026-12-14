@@ -67,21 +67,23 @@ router.post('/settings', asyncHandler(async (req, res) => {
         slackStatusTextBreak, slackStatusEmojiBreak, teamsSyncEnabled, teamsWebhookUrl
     } = req.body;
 
-    if (goalHours !== undefined) setSetting('goalHours', goalHours);
-    if (goalMinutes !== undefined) setSetting('goalMinutes', goalMinutes);
+    const clamp = (v, min, max) => Math.min(max, Math.max(min, parseInt(v) || 0));
+    if (goalHours !== undefined) setSetting('goalHours', clamp(goalHours, 0, 23));
+    if (goalMinutes !== undefined) setSetting('goalMinutes', clamp(goalMinutes, 0, 59));
     if (useAiDynamicBreak !== undefined) setSetting('useAiDynamicBreak', useAiDynamicBreak.toString());
     if (breakInterval !== undefined) {
-        setSetting('breakInterval', breakInterval);
-        setSetting('dynamicBreakInterval', breakInterval); // Sync so the backend timers use this immediately
+        const bi = clamp(breakInterval, 1, 480);
+        setSetting('breakInterval', bi);
+        setSetting('dynamicBreakInterval', bi);
     }
-    if (wfhBreakInterval !== undefined) setSetting('wfhBreakInterval', wfhBreakInterval);
-    if (goalLinePercent !== undefined) setSetting('goalLinePercent', goalLinePercent);
+    if (wfhBreakInterval !== undefined) setSetting('wfhBreakInterval', clamp(wfhBreakInterval, 1, 480));
+    if (goalLinePercent !== undefined) setSetting('goalLinePercent', clamp(goalLinePercent, 1, 100));
     if (customAppCategories !== undefined) setSetting('customAppCategories', customAppCategories);
-    if (officeRadius !== undefined) setSetting('officeRadius', officeRadius);
+    if (officeRadius !== undefined) setSetting('officeRadius', clamp(officeRadius, 50, 10000));
     if (defaultProjectId !== undefined) setSetting('defaultProjectId', defaultProjectId);
     if (strictBreakMode !== undefined) setSetting('strictBreakMode', strictBreakMode.toString());
-    if (maxSkipsBeforeLock !== undefined) setSetting('maxSkipsBeforeLock', maxSkipsBeforeLock.toString());
-    if (wellbeingGoals !== undefined) setSetting('wellbeingGoals', wellbeingGoals.toString());
+    if (maxSkipsBeforeLock !== undefined) setSetting('maxSkipsBeforeLock', clamp(maxSkipsBeforeLock, 1, 20));
+    if (wellbeingGoals !== undefined) setSetting('wellbeingGoals', clamp(wellbeingGoals, 1, 50));
 
     if (slackSyncEnabled !== undefined) setSetting('slackSyncEnabled', slackSyncEnabled.toString());
     if (slackUserToken !== undefined) setSetting('slackUserToken', slackUserToken);
