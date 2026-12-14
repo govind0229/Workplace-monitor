@@ -474,7 +474,9 @@ app.post('/api/sync', (req, res) => {
                         total_seconds = excluded.total_seconds
                 `);
                 for (const u of appUsage) {
-                    insertUsage.run(tenantId, userId, u.id, u.date, u.app_name, u.total_seconds);
+                    const appName = String(u.app_name || 'Unknown').slice(0, 255);
+                    const totalSec = Math.min(Math.max(parseInt(u.total_seconds) || 0, 0), 86400);
+                    insertUsage.run(tenantId, userId, u.id, u.date, appName, totalSec);
                 }
             }
         })();
