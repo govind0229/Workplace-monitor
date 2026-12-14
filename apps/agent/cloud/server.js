@@ -2358,10 +2358,10 @@ app.get('/admin', (req, res) => {
                     const lastSeen = t.lastSeen ? new Date(t.lastSeen).toLocaleString() : '—';
                     const logoHtml = t.logo_url
                         ? '<img src="' + t.logo_url + '" style="width:22px;height:22px;border-radius:4px;object-fit:cover;vertical-align:middle;margin-right:8px;">'
-                        : '<span style="display:inline-block;width:22px;height:22px;border-radius:4px;background:var(--primary-dim);color:var(--primary);font-weight:700;font-size:0.7rem;text-align:center;line-height:22px;vertical-align:middle;margin-right:8px;">' + t.name[0] + '</span>';
+                        : '<span style="display:inline-block;width:22px;height:22px;border-radius:4px;background:var(--primary-dim);color:var(--primary);font-weight:700;font-size:0.7rem;text-align:center;line-height:22px;vertical-align:middle;margin-right:8px;">' + esc(t.name[0]) + '</span>';
                     html += '<tr style="border-bottom:1px solid var(--border);">' +
-                        '<td style="padding:12px;font-weight:700;">' + logoHtml + t.name + '</td>' +
-                        '<td style="padding:12px;color:var(--text-dim);font-size:0.9rem;">@' + t.domain + '</td>' +
+                        '<td style="padding:12px;font-weight:700;">' + logoHtml + esc(t.name) + '</td>' +
+                        '<td style="padding:12px;color:var(--text-dim);font-size:0.9rem;">@' + esc(t.domain) + '</td>' +
                         '<td style="padding:12px;">' + t.userCount + ' <span style="color:var(--text-dim);font-size:0.8rem;">(' + t.adminCount + ' admin)</span></td>' +
                         '<td style="padding:12px;"><span style="color:var(--secondary);font-weight:700;">' + t.activeNow + '</span></td>' +
                         '<td style="padding:12px;">' + samlBadge + '</td>' +
@@ -2527,13 +2527,13 @@ app.get('/admin', (req, res) => {
                     const statusClass = isInactive ? 'offline' : (emp.status === 'active' ? 'active' : (emp.status === 'idle' ? 'idle' : 'offline'));
                     const statusHtml = '<span class="status-pill ' + statusClass + '"><span class="status-dot"></span>' + (emp.status || 'offline').toUpperCase() + '</span>';
                     const inactiveBadge = isInactive ? ' <span style="font-size:0.65rem;font-weight:700;padding:2px 6px;border-radius:4px;background:rgba(239,68,68,0.1);color:var(--danger);margin-left:4px;">INACTIVE</span>' : '';
-                    const avatarHtml = '<div style="display:flex;align-items:center;gap:10px;"><img src="' + (emp.avatar_url || '') + '" onerror="handleAvatarError(this)" style="width:28px;height:28px;border-radius:50%;object-fit:cover;background:var(--border);border:1px solid var(--border);' + (isInactive ? 'opacity:0.4;' : '') + '"><span style="font-weight:700;color:' + (isInactive ? 'var(--text-dim)' : 'var(--text)') + ';">' + emp.name + overrideBadge + inactiveBadge + '</span></div>';
+                    const avatarHtml = '<div style="display:flex;align-items:center;gap:10px;"><img src="' + esc(emp.avatar_url || '') + '" onerror="handleAvatarError(this)" style="width:28px;height:28px;border-radius:50%;object-fit:cover;background:var(--border);border:1px solid var(--border);' + (isInactive ? 'opacity:0.4;' : '') + '"><span style="font-weight:700;color:' + (isInactive ? 'var(--text-dim)' : 'var(--text)') + ';">' + esc(emp.name) + overrideBadge + inactiveBadge + '</span></div>';
                     const toggleLabel = isInactive ? 'Activate' : 'Deactivate';
                     const toggleStyle = isInactive
                         ? 'background:rgba(16,185,129,0.1);color:var(--secondary);padding:6px 10px;font-size:0.75rem;border-radius:6px;cursor:pointer;margin-right:4px;border:1px solid transparent;font-weight:600;font-family:inherit;'
                         : 'background:rgba(245,158,11,0.1);color:#f59e0b;padding:6px 10px;font-size:0.75rem;border-radius:6px;cursor:pointer;margin-right:4px;border:1px solid transparent;font-weight:600;font-family:inherit;';
                     row.innerHTML = '<td style="padding:12px;">' + avatarHtml + '</td>' +
-                        '<td style="padding:12px;color:var(--text-dim);font-size:0.9rem;">' + emp.email + '</td>' +
+                        '<td style="padding:12px;color:var(--text-dim);font-size:0.9rem;">' + esc(emp.email) + '</td>' +
                         '<td style="padding:12px;">' + statusHtml + '</td>' +
                         '<td style="padding:12px;">--</td>' +
                         '<td style="padding:12px;">--</td>' +
@@ -2566,6 +2566,11 @@ app.get('/admin', (req, res) => {
         let selectedTenantData = null;
         let isSamlEnabled = false;
         let samlSsoUrl = null;
+
+        function esc(str) {
+            if (str === null || str === undefined) return '';
+            return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+        }
 
         function showToast(msg, type = 'success', ms = 3000) {
             const container = document.getElementById('adminToast');
@@ -2871,11 +2876,11 @@ app.get('/admin', (req, res) => {
                     
                     const statusClass = emp.status === 'active' ? 'active' : (emp.status === 'idle' ? 'idle' : 'offline');
                     const statusLabel = (emp.status || 'offline').toUpperCase();
-                    const initial = emp.name.slice(0,1).toUpperCase();
+                    const initial = esc(emp.name.slice(0,1).toUpperCase());
                     const userProfile = '<div class="timeline-user-profile">' +
                         '<div class="user-avatar" style="background:#e0f2fe; color:var(--accent); font-size:0.8rem; font-weight:700;">' + initial + '</div>' +
                         '<div>' +
-                            '<strong style="font-size:0.85rem; display:block; max-width:80px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + emp.name + '</strong>' +
+                            '<strong style="font-size:0.85rem; display:block; max-width:80px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + esc(emp.name) + '</strong>' +
                             '<span class="status-pill ' + statusClass + '" style="font-size:0.65rem; padding: 2px 6px; margin-top: 4px; gap: 4px;"><span class="status-dot" style="width: 5px; height: 5px;"></span>' + statusLabel + '</span>' +
                         '</div>' +
                     '</div>';
@@ -2926,12 +2931,12 @@ app.get('/admin', (req, res) => {
                     const overrideBadge = hasOverride ? ' <span style="font-size:0.65rem; font-weight:700; padding:2px 6px; border-radius:4px; background:var(--primary-dim); color:var(--primary); margin-left:6px; vertical-align:middle; text-transform:uppercase;">Override</span>' : '';
                     
                     const avatarHtml = '<div style="display:flex; align-items:center; gap:10px;">' +
-                        '<img src="' + (emp.avatar_url || '') + '" onerror="handleAvatarError(this)" style="width:28px; height:28px; border-radius:50%; object-fit:cover; background:var(--border); border:1px solid var(--border);">' +
-                        '<span style="font-weight:700; color:var(--text);">' + emp.name + overrideBadge + '</span>' +
+                        '<img src="' + esc(emp.avatar_url || '') + '" onerror="handleAvatarError(this)" style="width:28px; height:28px; border-radius:50%; object-fit:cover; background:var(--border); border:1px solid var(--border);">' +
+                        '<span style="font-weight:700; color:var(--text);">' + esc(emp.name) + overrideBadge + '</span>' +
                         '</div>';
 
                     row.innerHTML = '<td style="padding:12px;">' + avatarHtml + '</td>' +
-                        '<td style="padding:12px; color:var(--text-dim); font-size:0.9rem;">' + emp.email + '</td>' +
+                        '<td style="padding:12px; color:var(--text-dim); font-size:0.9rem;">' + esc(emp.email) + '</td>' +
                         '<td style="padding:12px;">' + statusHtml + '</td>' +
                         '<td style="padding:12px; font-weight:600;">' + (emp.clockIn || '09:00 AM') + '</td>' +
                         '<td style="padding:12px; font-weight:700;">' + emp.totalWorkHours + ' hrs</td>' +
@@ -3117,7 +3122,7 @@ app.get('/admin', (req, res) => {
                     item.style.gap = '4px';
                     item.innerHTML = 
                         '<div style="display:flex; justify-content:space-between; font-size:0.8rem; font-weight:600;">' +
-                            '<span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:160px; color:var(--text);">' + app.app_name + '</span>' +
+                            '<span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:160px; color:var(--text);">' + esc(app.app_name) + '</span>' +
                             '<span style="color:var(--text-dim);">' + formatDuration(app.total_seconds) + '</span>' +
                         '</div>' +
                         '<div style="background:var(--border); height:6px; border-radius:99px; overflow:hidden;">' +
@@ -3223,7 +3228,7 @@ app.get('/admin', (req, res) => {
                     item.style.gap = '4px';
                     item.innerHTML = 
                         '<div style="display:flex; justify-content:space-between; font-size:0.8rem; font-weight:600;">' +
-                            '<span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:160px; color:var(--text);">' + app.name + '</span>' +
+                            '<span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:160px; color:var(--text);">' + esc(app.name) + '</span>' +
                             '<span style="color:var(--text-dim);">' + formatDuration(app.seconds) + '</span>' +
                         '</div>' +
                         '<div style="background:var(--border); height:6px; border-radius:99px; overflow:hidden;">' +
