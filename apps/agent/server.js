@@ -1781,7 +1781,8 @@ app.get('/export-csv', (req, res) => {
                     else if (b.reason) details += ` (${b.reason})`;
                 }
                 
-                rows.push(`${item.date},${formatLocalTime(b.start)},${formatLocalTime(b.end)},${durationSec},${durFormat},${typeLabel},"${details}"`);
+                const safeDetails = details.replace(/"/g, '""');
+                rows.push(`${item.date},${formatLocalTime(b.start)},${formatLocalTime(b.end)},${durationSec},${durFormat},${typeLabel},"${safeDetails}"`);
             });
         });
         res.setHeader('Content-Type', 'text/csv');
