@@ -293,24 +293,19 @@ function saveWellbeingSettings() {
     localStorage.setItem('wbUseAi', wbState.useAi);
     localStorage.setItem('wbGoals', wbState.goals);
     
-    // Updated to use the correct policies endpoint (PUT) and field names expected by the API
     fetch(`${API_BASE}/policies`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-            breakIntervalMinutes: wbState.interval
-            // The API currently does not expose an AI flag for breaks; placeholder for future
-            // useAiDynamicBreak: wbState.useAi,
-            // wellbeingGoals: wbState.goals
-        })
+        body: JSON.stringify({ breakIntervalMinutes: wbState.interval })
     })
-      .then(() => {
-        // Invalidate the in‑memory settings cache so the running agent picks up the change
-        if (window.invalidateSettingsCache) {
-          window.invalidateSettingsCache();
-        }
-      })
+      .then(() => { if (window.invalidateSettingsCache) window.invalidateSettingsCache(); })
       .catch(e => console.error('Failed to sync wellbeing settings'));
+
+    fetch(`${API_BASE}/settings`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ wellbeingGoals: wbState.goals, useAiDynamicBreak: wbState.useAi })
+    }).catch(e => console.error('Failed to save wellbeing goals'));
 
     const btn = document.getElementById('saveWellbeingBtn');
     if (btn) { btn.textContent = 'Saved!'; setTimeout(() => { btn.textContent = 'Save Settings'; }, 1500); }
