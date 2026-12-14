@@ -24,6 +24,19 @@ async function initWellbeing() {
 
     breakDurations = {};
     breakStartTimes = {};
+
+    // Sync wellbeingGoals from server settings on load
+    try {
+        const sr = await fetch(`${API_BASE}/settings`);
+        if (sr.ok) {
+            const sd = await sr.json();
+            if (sd.wellbeingGoals && sd.wellbeingGoals !== wbState.goals) {
+                wbState.goals = sd.wellbeingGoals;
+                localStorage.setItem('wbGoals', wbState.goals);
+            }
+        }
+    } catch (_) { /* offline — use localStorage */ }
+
     try {
         const res = await fetch(`${API_BASE}/reports`);
         const data = await res.json();

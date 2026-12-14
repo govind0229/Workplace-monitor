@@ -731,6 +731,9 @@ app.post('/api/admin/tenant/settings', requireAdmin, (req, res) => {
     if (req.user.role === 'admin') {
         tenant_id = req.user.tenant_id;
     }
+    if (company_name !== undefined && String(company_name).trim().length < 2) {
+        return res.status(400).json({ error: 'company_name must be at least 2 characters' });
+    }
     try {
         if (company_domain) {
             const domainConflict = db.prepare('SELECT id FROM tenants WHERE domain = ? AND id != ?').get(company_domain, tenant_id);
@@ -743,7 +746,7 @@ app.post('/api/admin/tenant/settings', requireAdmin, (req, res) => {
             UPDATE tenants
             SET name = ?, domain = ?, logo_url = ?, saml_enabled = ?, saml_entry_point = ?, saml_issuer = ?, saml_cert = ?
             WHERE id = ?
-        `).run(company_name, company_domain, logo_url || '', saml_enabled ? 1 : 0, saml_entry_point || '', saml_issuer || '', saml_cert || '', tenant_id);
+        `).run(company_name ? String(company_name).trim() : null, company_domain ? String(company_domain).trim() : null, logo_url || '', saml_enabled ? 1 : 0, saml_entry_point || '', saml_issuer || '', saml_cert || '', tenant_id);
         res.json({ success: true });
     } catch (err) {
         res.status(500).json({ error: err.message });
@@ -2460,10 +2463,10 @@ app.get('/admin', (req, res) => {
                 const actionColor = e.action === 'user_deleted' ? 'var(--danger)' : e.action === 'user_created' ? 'var(--secondary)' : 'var(--primary)';
                 html += '<tr style="border-bottom:1px solid var(--border);">' +
                     '<td style="padding:10px 12px;color:var(--text-dim);white-space:nowrap;">' + timeAgo(e.created_at) + '</td>' +
-                    '<td style="padding:10px 12px;font-weight:600;">' + (e.admin_email || '—') + '</td>' +
-                    '<td style="padding:10px 12px;"><span style="font-size:0.75rem;font-weight:700;padding:2px 8px;border-radius:5px;background:' + actionColor + '22;color:' + actionColor + ';">' + (ACTION_LABEL[e.action] || e.action) + '</span></td>' +
-                    '<td style="padding:10px 12px;color:var(--text-dim);">' + (e.target || '—') + '</td>' +
-                    '<td style="padding:10px 12px;color:var(--text-dim);">' + (e.detail || '—') + '</td>' +
+                    '<td style="padding:10px 12px;font-weight:600;">' + esc(e.admin_email || '—') + '</td>' +
+                    '<td style="padding:10px 12px;"><span style="font-size:0.75rem;font-weight:700;padding:2px 8px;border-radius:5px;background:' + actionColor + '22;color:' + actionColor + ';">' + esc(ACTION_LABEL[e.action] || e.action) + '</span></td>' +
+                    '<td style="padding:10px 12px;color:var(--text-dim);">' + esc(e.target || '—') + '</td>' +
+                    '<td style="padding:10px 12px;color:var(--text-dim);">' + esc(e.detail || '—') + '</td>' +
                     '</tr>';
             });
             html += '</tbody></table>';
