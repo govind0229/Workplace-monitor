@@ -715,16 +715,15 @@ saveSettingsBtn.onclick = async () => {
             })
         });
         saveSettingsBtn.textContent = 'Saved!';
-        setTimeout(() => { saveSettingsBtn.textContent = originalText; }, 1500);
         // Refresh charts to reflect changes
         renderWeeklyChart();
         renderStatsChart(currentStatsRange);
         renderCategoryChart();
     } catch (e) {
-        saveSettingsBtn.textContent = 'Saved locally';
+        showToast('Settings saved locally.', 'warn');
     } finally {
         saveSettingsBtn.disabled = false;
-        saveSettingsBtn.textContent = originalText;
+        setTimeout(() => { saveSettingsBtn.textContent = originalText; }, 1500);
     }
 };
 

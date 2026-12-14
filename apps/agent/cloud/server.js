@@ -828,6 +828,34 @@ app.get('/api/admin/tenants', requireAdmin, (req, res) => {
     }
 });
 
+// ── API 8a2: Create Tenant (superadmin only) ──────────────────
+app.post('/api/admin/tenants', requireAdmin, (req, res) => {
+    if (req.user.role !== 'superadmin') return res.status(403).json({ error: 'Superadmin only' });
+    const { name, domain, adminEmail, adminPassword, adminName } = req.body;
+    if (!name || String(name).trim().length < 2) return res.status(400).json({ error: 'name must be at least 2 characters' });
+    if (!domain || !String(domain).trim()) return res.status(400).json({ error: 'domain is required' });
+    if (!adminEmail || !EMAIL_RE.test(String(adminEmail))) return res.status(400).json({ error: 'Valid adminEmail is required' });
+    if (!adminPassword || String(adminPassword).length < 8) return res.status(400).json({ error: 'adminPassword must be at least 8 characters' });
+    try {
+        const existing = db.prepare('SELECT id FROM tenants WHERE name = ?').get(String(name).trim());
+        if (existing) return res.status(409).json({ error: 'A tenant with that name already exists' });
+        const domainExisting = db.prepare('SELECT id FROM tenants WHERE domain = ?').get(String(domain).trim());
+        if (domainExisting) return res.status(409).json({ error: 'A tenant with that domain already exists' });
+        const result = db.transaction(() => {
+            const t = db.prepare('INSERT INTO tenants (name, domain) VALUES (?, ?)').run(String(name).trim(), String(domain).trim());
+            const tenantId = t.lastInsertRowid;
+            db.prepare('INSERT INTO policies (tenant_id, break_interval_minutes, enforce_screen_lock) VALUES (?, 30, 1)').run(tenantId);
+            const hashed = hashPassword(String(adminPassword));
+            db.prepare('INSERT INTO users (tenant_id, name, email, password, role) VALUES (?, ?, ?, ?, ?)').run(tenantId, adminName ? String(adminName).trim() : 'Admin', String(adminEmail).toLowerCase().trim(), hashed, 'admin');
+            return { id: tenantId, name: String(name).trim() };
+        })();
+        auditLog(req, 'user_created', adminEmail, `Created tenant: ${result.name}`);
+        res.status(201).json({ tenant: result });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
 // ── API 8b: List Users ─────────────────────────────────────────
 app.get('/api/admin/users', requireAdmin, (req, res) => {
     let tenantId = req.user.role === 'admin' ? req.user.tenant_id : (req.query.tenant_id ? parseInt(req.query.tenant_id) : null);
@@ -2123,7 +2151,10 @@ app.get('/admin', (req, res) => {
                         <h2>All Tenants</h2>
                         <p style="color:var(--text-dim);margin:4px 0 0;font-size:0.85rem;">Overview of all registered organisations on this server.</p>
                     </div>
-                    <button onclick="loadTenantsView()" style="background:var(--surface);border:1px solid var(--border);color:var(--text);padding:8px 14px;border-radius:8px;cursor:pointer;font-size:0.85rem;font-weight:600;font-family:inherit;">↻ Refresh</button>
+                    <div style="display:flex;gap:8px;">
+                        <button onclick="showCreateTenantForm()" style="background:var(--primary);color:#fff;border:none;padding:8px 16px;border-radius:8px;cursor:pointer;font-size:0.85rem;font-weight:700;font-family:inherit;">+ New Tenant</button>
+                        <button onclick="loadTenantsView()" style="background:var(--surface);border:1px solid var(--border);color:var(--text);padding:8px 14px;border-radius:8px;cursor:pointer;font-size:0.85rem;font-weight:600;font-family:inherit;">↻ Refresh</button>
+                    </div>
                 </div>
                 <div id="tenantsTableWrap">
                     <p style="color:var(--text-dim);text-align:center;padding:24px;">Loading tenants...</p>
@@ -2341,6 +2372,62 @@ app.get('/admin', (req, res) => {
                 wrap.innerHTML = html;
             } catch (err) {
                 wrap.innerHTML = '<p style="color:var(--danger);text-align:center;padding:24px;">Error: ' + err.message + '</p>';
+            }
+        }
+
+        function showCreateTenantForm() {
+            const overlay = document.createElement('div');
+            overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:9000;display:flex;align-items:center;justify-content:center;';
+            overlay.innerHTML = '<div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:28px;min-width:360px;max-width:480px;width:90%;">' +
+                '<h3 style="margin:0 0 20px;">New Tenant</h3>' +
+                '<label style="display:block;margin-bottom:4px;font-size:0.85rem;font-weight:600;">Organisation Name *</label>' +
+                '<input id="ctName" placeholder="Acme Corp" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font-family:inherit;font-size:0.9rem;margin-bottom:12px;">' +
+                '<label style="display:block;margin-bottom:4px;font-size:0.85rem;font-weight:600;">Domain *</label>' +
+                '<input id="ctDomain" placeholder="acme.com" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font-family:inherit;font-size:0.9rem;margin-bottom:12px;">' +
+                '<label style="display:block;margin-bottom:4px;font-size:0.85rem;font-weight:600;">Admin Email *</label>' +
+                '<input id="ctAdminEmail" type="email" placeholder="admin@acme.com" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font-family:inherit;font-size:0.9rem;margin-bottom:12px;">' +
+                '<label style="display:block;margin-bottom:4px;font-size:0.85rem;font-weight:600;">Admin Name</label>' +
+                '<input id="ctAdminName" placeholder="Admin" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font-family:inherit;font-size:0.9rem;margin-bottom:12px;">' +
+                '<label style="display:block;margin-bottom:4px;font-size:0.85rem;font-weight:600;">Admin Password *</label>' +
+                '<input id="ctAdminPw" type="password" placeholder="min 8 characters" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font-family:inherit;font-size:0.9rem;margin-bottom:20px;">' +
+                '<div style="display:flex;gap:10px;justify-content:flex-end;">' +
+                '<button onclick="this.closest(\'[style*=fixed]\').remove()" style="background:var(--surface);border:1px solid var(--border);color:var(--text);padding:8px 18px;border-radius:8px;cursor:pointer;font-family:inherit;font-weight:600;">Cancel</button>' +
+                '<button id="ctSubmitBtn" onclick="submitCreateTenant()" style="background:var(--primary);color:#fff;border:none;padding:8px 18px;border-radius:8px;cursor:pointer;font-family:inherit;font-weight:700;">Create</button>' +
+                '</div></div>';
+            document.body.appendChild(overlay);
+        }
+
+        async function submitCreateTenant() {
+            const name = document.getElementById('ctName').value.trim();
+            const domain = document.getElementById('ctDomain').value.trim();
+            const adminEmail = document.getElementById('ctAdminEmail').value.trim();
+            const adminName = document.getElementById('ctAdminName').value.trim();
+            const adminPassword = document.getElementById('ctAdminPw').value;
+            if (!name) { showToast('Organisation name is required.', 'error'); return; }
+            if (!domain) { showToast('Domain is required.', 'error'); return; }
+            if (!adminEmail) { showToast('Admin email is required.', 'error'); return; }
+            if (!adminPassword || adminPassword.length < 8) { showToast('Password must be at least 8 characters.', 'error'); return; }
+            const btn = document.getElementById('ctSubmitBtn');
+            if (btn) { btn.disabled = true; btn.textContent = 'Creating...'; }
+            const token = sessionStorage.getItem('admin_token');
+            try {
+                const res = await fetch('/api/admin/tenants', {
+                    method: 'POST',
+                    headers: { 'Authorization': token, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, domain, adminEmail, adminName, adminPassword })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    document.querySelector('[style*="fixed"][style*="inset:0"]')?.remove();
+                    showToast('Tenant "' + name + '" created.');
+                    loadTenantsView();
+                } else {
+                    showToast(data.error || 'Failed to create tenant.', 'error', 5000);
+                    if (btn) { btn.disabled = false; btn.textContent = 'Create'; }
+                }
+            } catch (err) {
+                showToast('Connection error: ' + err.message, 'error', 5000);
+                if (btn) { btn.disabled = false; btn.textContent = 'Create'; }
             }
         }
 

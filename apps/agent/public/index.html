@@ -1576,20 +1576,21 @@
             }
         }
 
-        async function logout() {
+        function logout() {
             const userLabel = document.getElementById('enterpriseUserLabel')?.textContent || 'your profile';
-            if (!confirm(`Sign out of ${userLabel}?\n\nYou can log back in with any profile at any time.`)) return;
-            try {
-                const res = await fetch('/api/local/logout', { method: 'POST' });
-                if (res.ok) {
-                    await checkAuthStatus();
-                } else {
-                    alert('Logout failed. Please try again.');
+            showConfirm(`Sign out of ${userLabel}?`, async () => {
+                try {
+                    const res = await fetch('/api/local/logout', { method: 'POST' });
+                    if (res.ok) {
+                        await checkAuthStatus();
+                    } else {
+                        showToast('Logout failed. Please try again.', 'error');
+                    }
+                } catch (err) {
+                    console.error('Logout error:', err);
+                    showToast('Error during logout: ' + err.message, 'error');
                 }
-            } catch (err) {
-                console.error('Logout error:', err);
-                alert('Error during logout: ' + err.message);
-            }
+            });
         }
 
         loginSubmitBtn.addEventListener('click', login);
