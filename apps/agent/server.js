@@ -309,7 +309,7 @@ app.post('/api/local/auth', async (req, res) => {
             res.status(response.status).json({ error: errData.error || 'Login failed' });
         }
     } catch (err) {
-        res.status(500).json({ error: 'Cannot connect to Cloud Enterprise Server: ' + err.message });
+        res.status(500).json({ error: 'Cannot connect to Cloud Enterprise Server' });
     }
 });
 
@@ -385,7 +385,7 @@ app.put('/api/local/profile', async (req, res) => {
             res.status(response.status).json(data);
         }
     } catch (err) {
-        res.status(500).json({ error: 'Cannot connect to Cloud Enterprise Server: ' + err.message });
+        res.status(500).json({ error: 'Cannot connect to Cloud Enterprise Server' });
     }
 });
 

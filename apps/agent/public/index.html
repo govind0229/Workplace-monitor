@@ -1536,6 +1536,11 @@
                 loginError.style.display = 'block';
                 return;
             }
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                loginError.textContent = 'Please enter a valid email address';
+                loginError.style.display = 'block';
+                return;
+            }
 
             loginSubmitBtn.disabled = true;
             loginSubmitBtn.textContent = 'Authenticating...';
@@ -1568,7 +1573,7 @@
                     loginError.style.display = 'block';
                 }
             } catch (err) {
-                loginError.textContent = err.message;
+                loginError.textContent = 'Connection error. Please try again.';
                 loginError.style.display = 'block';
             } finally {
                 loginSubmitBtn.disabled = false;
