@@ -17,8 +17,12 @@ router.post('/projects', asyncHandler(async (req, res) => {
     if (!name || !name.trim()) {
         return res.status(400).json({ error: 'Project name is required' });
     }
+    if (name.trim().length > 100) {
+        return res.status(400).json({ error: 'Project name must be 100 characters or less' });
+    }
+    const safeColor = /^#[0-9a-fA-F]{3,8}$/.test(color) ? color : '#8b5cf6';
     try {
-        const id = createProject(name.trim(), color || '#8b5cf6');
+        const id = createProject(name.trim(), safeColor);
         res.json({ success: true, id });
     } catch (e) {
         if (e.message && e.message.includes('UNIQUE')) {
