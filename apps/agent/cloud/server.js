@@ -368,6 +368,9 @@ app.post('/api/auth/login', (req, res) => {
         if (!user || !verifyPassword(password, user.password)) {
             return res.status(401).json({ error: 'Invalid email or password' });
         }
+        if (user.status === 'inactive') {
+            return res.status(403).json({ error: 'This account has been deactivated by an administrator' });
+        }
         const token = signToken({ id: user.id, email: user.email, role: user.role, tenant_id: user.tenant_id });
         db.prepare("UPDATE users SET status = 'active', last_seen = datetime('now') WHERE id = ?").run(user.id);
         res.json({
@@ -1002,6 +1005,12 @@ app.put('/api/admin/users/:id/password', requireAdmin, (req, res) => {
 app.put('/api/admin/profile', requireAdmin, (req, res) => {
     const adminId = req.user.id;
     let { name, email, password, avatar_url } = req.body;
+    if (name !== undefined && !String(name).trim()) {
+        return res.status(400).json({ error: 'Name cannot be empty' });
+    }
+    if (email && !EMAIL_RE.test(String(email))) {
+        return res.status(400).json({ error: 'Invalid email address' });
+    }
     if (password && String(password).length < 8) {
         return res.status(400).json({ error: 'Password must be at least 8 characters' });
     }
