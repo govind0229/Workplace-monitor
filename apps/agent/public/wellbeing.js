@@ -290,7 +290,14 @@ function saveWellbeingSettings() {
             // useAiDynamicBreak: wbState.useAi,
             // wellbeingGoals: wbState.goals
         })
-    }).catch(e => console.error('Failed to sync wellbeing settings'));
+    })
+      .then(() => {
+        // Invalidate the in‑memory settings cache so the running agent picks up the change
+        if (window.invalidateSettingsCache) {
+          window.invalidateSettingsCache();
+        }
+      })
+      .catch(e => console.error('Failed to sync wellbeing settings'));
 
     const btn = document.getElementById('saveWellbeingBtn');
     if (btn) { btn.textContent = 'Saved!'; setTimeout(() => { btn.textContent = 'Save Settings'; }, 1500); }

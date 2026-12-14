@@ -177,4 +177,20 @@ router.put('/:id/password', async (req, res) => {
   }
 });
 
+// DELETE /api/admin/users/:id — remove user from org
+router.delete('/:id', async (req, res) => {
+  try {
+    const target = await loadTarget(req, res);
+    if (!target) return;
+    if (target.id === req.user.id) {
+      return res.status(400).json({ error: 'You cannot delete your own account' });
+    }
+    await prisma.user.delete({ where: { id: target.id } });
+    res.json({ message: 'User deleted' });
+  } catch (err) {
+    console.error('[Users Delete Error]', err);
+    res.status(500).json({ error: err.message || 'Failed to delete user' });
+  }
+});
+
 module.exports = router;

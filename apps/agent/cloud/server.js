@@ -920,6 +920,28 @@ app.put('/api/admin/users/:id/status', requireAdmin, (req, res) => {
     }
 });
 
+// ── API 10b: Reset Employee Password ─────────────────────────
+app.put('/api/admin/users/:id/password', requireAdmin, (req, res) => {
+    const userId = parseInt(req.params.id);
+    const { newPassword } = req.body;
+    if (!newPassword || String(newPassword).length < 8) {
+        return res.status(400).json({ error: 'newPassword must be at least 8 characters' });
+    }
+    try {
+        const existing = db.prepare('SELECT tenant_id, email, name FROM users WHERE id = ?').get(userId);
+        if (!existing) return res.status(404).json({ error: 'User not found.' });
+        if (req.user.role === 'admin' && existing.tenant_id !== req.user.tenant_id) {
+            return res.status(403).json({ error: 'Unauthorized user access.' });
+        }
+        const hashed = hashPassword(String(newPassword));
+        db.prepare('UPDATE users SET password = ? WHERE id = ?').run(hashed, userId);
+        auditLog(req, 'user_updated', existing.email, `Password reset for ${existing.name}`);
+        res.json({ success: true });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
 // ── API 11: Update Admin Profile Settings ─────────────────────
 app.put('/api/admin/profile', requireAdmin, (req, res) => {
     const adminId = req.user.id;
@@ -2419,6 +2441,7 @@ app.get('/admin', (req, res) => {
                         '<td style="padding:12px;text-align:right;white-space:nowrap;">' +
                             '<button onclick="openEditUserModal(' + index + ')" style="background:var(--primary-dim);color:var(--primary);padding:6px 10px;font-size:0.75rem;border-radius:6px;cursor:pointer;margin-right:4px;border:1px solid transparent;font-weight:600;font-family:inherit;">Edit</button>' +
                             '<button onclick="handleToggleUserStatus(' + emp.id + ',' + !isInactive + ')" style="' + toggleStyle + '">' + toggleLabel + '</button>' +
+                            '<button onclick="handleResetPassword(' + emp.id + ')" style="background:rgba(234,179,8,0.08);color:#b45309;padding:6px 10px;font-size:0.75rem;border-radius:6px;cursor:pointer;margin-right:4px;border:1px solid transparent;font-weight:600;font-family:inherit;">Reset PW</button>' +
                             '<button onclick="handleDeleteUser(' + emp.id + ')" style="background:rgba(239,68,68,0.08);color:var(--danger);padding:6px 10px;font-size:0.75rem;border-radius:6px;cursor:pointer;border:1px solid transparent;font-weight:600;font-family:inherit;">Delete</button>' +
                         '</td>';
                     tableBody.appendChild(row);
@@ -3393,6 +3416,53 @@ app.get('/admin', (req, res) => {
                 modalError.textContent = 'Connection error: ' + err.message;
                 modalError.style.display = 'block';
             }
+        }
+
+        function handleResetPassword(userId) {
+            const newPw = prompt('Enter new password (min 8 characters):');
+            if (!newPw) return;
+            if (newPw.length < 8) { showToast('Password must be at least 8 characters.', 'error'); return; }
+            showAdminConfirm('Reset password for this employee?', async () => {
+                const token = sessionStorage.getItem('admin_token');
+                try {
+                    const res = await fetch('/api/admin/users/' + userId + '/password', {
+                        method: 'PUT',
+                        headers: { 'Authorization': token, 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ newPassword: newPw })
+                    });
+                    const data = await res.json();
+                    if (res.ok) {
+                        showToast('Password reset successfully.');
+                    } else {
+                        showToast(data.error || 'Failed to reset password.', 'error', 5000);
+                    }
+                } catch (err) {
+                    showToast('Connection error: ' + err.message, 'error', 5000);
+                }
+            });
+        }
+
+        async function handleToggleUserStatus(userId, activate) {
+            const label = activate ? 'activate' : 'deactivate';
+            showAdminConfirm('Are you sure you want to ' + label + ' this employee?', async () => {
+                const token = sessionStorage.getItem('admin_token');
+                try {
+                    const res = await fetch('/api/admin/users/' + userId + '/status', {
+                        method: 'PUT',
+                        headers: { 'Authorization': token, 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ active: activate })
+                    });
+                    const data = await res.json();
+                    if (res.ok) {
+                        showToast('Employee ' + (activate ? 'activated' : 'deactivated') + '.');
+                        loadUsersDirectory();
+                    } else {
+                        showToast(data.error || 'Failed to update status.', 'error', 5000);
+                    }
+                } catch (err) {
+                    showToast('Connection error: ' + err.message, 'error', 5000);
+                }
+            });
         }
 
         function handleDeleteUser(userId) {

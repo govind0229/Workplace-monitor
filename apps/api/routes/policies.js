@@ -89,7 +89,13 @@ router.put('/', authenticate, requireRole('ADMIN'), async (req, res) => {
 
     // Upsert Policy
     const policyUpdateData = {};
-    if (breakIntervalMinutes !== undefined) policyUpdateData.breakIntervalMinutes = parseInt(breakIntervalMinutes);
+    if (breakIntervalMinutes !== undefined) {
+    const parsed = parseInt(breakIntervalMinutes);
+    if (isNaN(parsed) || parsed < 5 || parsed > 180) {
+      return res.status(400).json({ error: 'breakIntervalMinutes must be an integer between 5 and 180' });
+    }
+    policyUpdateData.breakIntervalMinutes = parsed;
+  }
     if (enforceScreenLock !== undefined) policyUpdateData.enforceScreenLock = enforceScreenLock ? 1 : 0;
     if (activeHoursStart !== undefined) policyUpdateData.activeHoursStart = activeHoursStart;
     if (activeHoursEnd !== undefined) policyUpdateData.activeHoursEnd = activeHoursEnd;
