@@ -280,8 +280,11 @@ app.use(express.urlencoded({ limit: '5mb', extended: true }));
 
 const { getCloudApiUrl } = cloudSyncService;
 
+const rateLimit = require('express-rate-limit');
+const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false });
+
 // Local proxy endpoints for Cloud Enterprise authentication and sync status
-app.post('/api/local/auth', async (req, res) => {
+app.post('/api/local/auth', authLimiter, async (req, res) => {
     const { email, password } = req.body;
     try {
         const response = await fetch(`${getCloudApiUrl()}/api/auth/login`, {
