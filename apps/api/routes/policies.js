@@ -75,10 +75,33 @@ router.put('/', authenticate, requireRole('ADMIN'), async (req, res) => {
 
     // Update Company geofence/wifi settings if provided
     const companyUpdateData = {};
-    if (officeWifiSsid !== undefined) companyUpdateData.officeWifiSsid = officeWifiSsid;
-    if (officeLatitude !== undefined) companyUpdateData.officeLatitude = officeLatitude ? parseFloat(officeLatitude) : null;
-    if (officeLongitude !== undefined) companyUpdateData.officeLongitude = officeLongitude ? parseFloat(officeLongitude) : null;
-    if (officeGeofenceRadius !== undefined) companyUpdateData.officeGeofenceRadius = officeGeofenceRadius ? parseFloat(officeGeofenceRadius) : null;
+    if (officeWifiSsid !== undefined) {
+      if (officeWifiSsid !== null && String(officeWifiSsid).length > 64) {
+        return res.status(400).json({ error: 'officeWifiSsid must be 64 characters or fewer' });
+      }
+      companyUpdateData.officeWifiSsid = officeWifiSsid || null;
+    }
+    if (officeLatitude !== undefined) {
+      const lat = officeLatitude ? parseFloat(officeLatitude) : null;
+      if (lat !== null && (isNaN(lat) || lat < -90 || lat > 90)) {
+        return res.status(400).json({ error: 'officeLatitude must be between -90 and 90' });
+      }
+      companyUpdateData.officeLatitude = lat;
+    }
+    if (officeLongitude !== undefined) {
+      const lng = officeLongitude ? parseFloat(officeLongitude) : null;
+      if (lng !== null && (isNaN(lng) || lng < -180 || lng > 180)) {
+        return res.status(400).json({ error: 'officeLongitude must be between -180 and 180' });
+      }
+      companyUpdateData.officeLongitude = lng;
+    }
+    if (officeGeofenceRadius !== undefined) {
+      const r = officeGeofenceRadius ? parseFloat(officeGeofenceRadius) : null;
+      if (r !== null && (isNaN(r) || r < 50 || r > 10000)) {
+        return res.status(400).json({ error: 'officeGeofenceRadius must be between 50 and 10000' });
+      }
+      companyUpdateData.officeGeofenceRadius = r;
+    }
 
     if (Object.keys(companyUpdateData).length > 0) {
       await prisma.company.update({
