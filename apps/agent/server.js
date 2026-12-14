@@ -1033,14 +1033,20 @@ app.post('/location', asyncHandler(async (req, res) => {
 
 app.post('/set-office-location', asyncHandler(async (req, res) => {
     const { latitude, longitude, radius } = req.body;
-    if (!latitude || !longitude) {
+    const lat = parseFloat(latitude);
+    const lng = parseFloat(longitude);
+    if (isNaN(lat) || isNaN(lng)) {
         return res.status(400).json({ error: 'Latitude and Longitude required' });
     }
+    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+        return res.status(400).json({ error: 'Latitude must be -90..90 and Longitude -180..180' });
+    }
 
-    setSetting('officeLat', latitude.toString());
-    setSetting('officeLng', longitude.toString());
-    if (radius) {
-        setSetting('officeRadius', radius.toString());
+    setSetting('officeLat', lat.toString());
+    setSetting('officeLng', lng.toString());
+    if (radius !== undefined) {
+        const r = parseInt(radius);
+        if (!isNaN(r) && r >= 50 && r <= 10000) setSetting('officeRadius', r.toString());
     }
 
     res.json({ success: true, message: 'Office location updated' });

@@ -763,8 +763,12 @@ app.post('/api/admin/policies', requireAdmin, (req, res) => {
     if (!breakMins || breakMins < 1 || breakMins > 480) {
         return res.status(400).json({ error: 'break_interval_minutes must be between 1 and 480' });
     }
+    const TIME_RE = /^\d{2}:\d{2}$/;
     const startHours = active_hours_start || '09:00';
     const endHours = active_hours_end || '18:00';
+    if (!TIME_RE.test(startHours) || !TIME_RE.test(endHours)) {
+        return res.status(400).json({ error: 'active_hours must be HH:MM format' });
+    }
     try {
         db.prepare(`
             INSERT INTO policies (tenant_id, break_interval_minutes, enforce_screen_lock, active_hours_start, active_hours_end)
@@ -895,7 +899,13 @@ app.put('/api/admin/users/:id', requireAdmin, (req, res) => {
             return res.status(403).json({ error: 'Unauthorized user access.' });
         }
 
+        if (name !== undefined && !String(name).trim()) {
+            return res.status(400).json({ error: 'Name cannot be empty' });
+        }
         if (email) {
+            if (!EMAIL_RE.test(String(email))) {
+                return res.status(400).json({ error: 'Invalid email address' });
+            }
             const conflict = db.prepare('SELECT id FROM users WHERE email = ? AND id != ?').get(email, userId);
             if (conflict) {
                 return res.status(400).json({ error: 'Another user with this email already exists.' });
