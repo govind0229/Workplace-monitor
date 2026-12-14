@@ -720,6 +720,13 @@ app.put('/api/admin/branding', requireAdmin, (req, res) => {
         tenantId = req.body.tenant_id ? parseInt(req.body.tenant_id) : req.user.tenant_id;
     }
     const { office_wifi_ssid, office_latitude, office_longitude, office_geofence_radius } = req.body;
+    const lat = office_latitude !== undefined && office_latitude !== '' ? parseFloat(office_latitude) : null;
+    const lng = office_longitude !== undefined && office_longitude !== '' ? parseFloat(office_longitude) : null;
+    const radius = office_geofence_radius !== undefined && office_geofence_radius !== '' ? parseFloat(office_geofence_radius) : null;
+    if (lat !== null && (isNaN(lat) || lat < -90 || lat > 90)) return res.status(400).json({ error: 'Invalid latitude' });
+    if (lng !== null && (isNaN(lng) || lng < -180 || lng > 180)) return res.status(400).json({ error: 'Invalid longitude' });
+    if (radius !== null && (isNaN(radius) || radius < 50 || radius > 10000)) return res.status(400).json({ error: 'Geofence radius must be 50..10000 meters' });
+    if (office_wifi_ssid && String(office_wifi_ssid).length > 64) return res.status(400).json({ error: 'WiFi SSID too long' });
     try {
         db.prepare(`
             UPDATE tenants
@@ -727,9 +734,9 @@ app.put('/api/admin/branding', requireAdmin, (req, res) => {
             WHERE id = ?
         `).run(
             office_wifi_ssid || null,
-            office_latitude ? parseFloat(office_latitude) : null,
-            office_longitude ? parseFloat(office_longitude) : null,
-            office_geofence_radius ? parseFloat(office_geofence_radius) : null,
+            lat,
+            lng,
+            radius,
             tenantId
         );
         res.json({ success: true });
