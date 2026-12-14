@@ -63,6 +63,10 @@ async function saveProfilePage() {
 
     const showError = (msg) => { if (errorAlert) { errorAlert.textContent = msg; errorAlert.style.display = 'block'; } };
 
+    if (password && password.length < 8) {
+        showError('Password must be at least 8 characters.');
+        return;
+    }
     if (password && password !== confirmPassword) {
         showError('Passwords do not match.');
         return;
