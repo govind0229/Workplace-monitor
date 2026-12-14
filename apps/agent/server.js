@@ -1319,6 +1319,13 @@ app.post('/app-heartbeat', asyncHandler(async (req, res) => {
     if (!app_name || !seconds) {
         return res.status(400).json({ error: 'app_name and seconds required' });
     }
+    if (String(app_name).length > 255) {
+        return res.status(400).json({ error: 'app_name too long' });
+    }
+    const secNum = parseInt(seconds);
+    if (isNaN(secNum) || secNum < 0 || secNum > 86400) {
+        return res.status(400).json({ error: 'seconds must be 0..86400' });
+    }
     
     // Phase 1: Verified Breaks Check
     // If the session is currently paused (meaning they are supposedly on a break),
