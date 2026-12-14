@@ -97,7 +97,7 @@ async function saveProfilePage() {
             showError(data.error || 'Failed to update profile settings.');
         }
     } catch (err) {
-        showError('Connection error: ' + err.message);
+        showError('Connection error. Please try again.');
     }
 }
 
