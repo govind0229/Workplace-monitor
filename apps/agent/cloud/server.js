@@ -2905,7 +2905,7 @@ app.get('/admin', (req, res) => {
                     if (emp.timelineSegments && emp.timelineSegments.length > 0) {
                         emp.timelineSegments.forEach(seg => {
                             timelineBar += '<div class="timeline-segment ' + seg.type + '" style="width: ' + seg.width + '%;"' +
-                                ' data-title="' + seg.title.replace(/"/g, '&quot;') + '"' +
+                                ' data-title="' + esc(seg.title) + '"' +
                                 ' onmouseenter="showTooltip(event, this.dataset.title)"' +
                                 ' onmouseleave="hideTooltip()"' +
                                 '></div>';
