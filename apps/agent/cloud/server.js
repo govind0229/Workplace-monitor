@@ -295,13 +295,14 @@ app.get('/saml/sso', (req, res) => {
     const { domain, email } = req.query;
     const tenant = db.prepare('SELECT * FROM tenants WHERE domain = ?').get(domain);
     if (!tenant) return res.status(404).send('Tenant not found');
+    const escHtml = s => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
     res.send(`
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>\${tenant.name} - Single Sign-On Portal</title>
+    <title>${escHtml(tenant.name)} - Single Sign-On Portal</title>
     <style>
         body { background: #f1f5f9; font-family: system-ui, sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; }
         .sso-card { background: white; padding: 40px; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); width: 360px; text-align: center; }
@@ -314,12 +315,12 @@ app.get('/saml/sso', (req, res) => {
 </head>
 <body>
     <div class="sso-card">
-        <div class="logo">\${tenant.name.slice(0, 2).toUpperCase()}</div>
-        <h1>\${tenant.name} SSO</h1>
-        <p>You are logging in as: <strong>\${email}</strong> via corporate Identity Provider.</p>
+        <div class="logo">${escHtml(tenant.name.slice(0, 2).toUpperCase())}</div>
+        <h1>${escHtml(tenant.name)} SSO</h1>
+        <p>You are logging in as: <strong>${escHtml(email)}</strong> via corporate Identity Provider.</p>
         <form action="/api/auth/saml/callback" method="POST">
-            <input type="hidden" name="email" value="\${email}">
-            <input type="hidden" name="domain" value="\${domain}">
+            <input type="hidden" name="email" value="${escHtml(email)}">
+            <input type="hidden" name="domain" value="${escHtml(domain)}">
             <button type="submit" class="btn">Confirm SSO Authentication</button>
         </form>
     </div>
