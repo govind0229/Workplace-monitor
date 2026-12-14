@@ -50,15 +50,27 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const app = express();
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(cors({ origin: ['http://localhost:3000', 'app://localhost'] }));
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ limit: '10mb', extended: true }));
+app.use(express.json({ limit: '5mb' }));
+app.use(express.urlencoded({ limit: '5mb', extended: true }));
 
-// Rate limit auth endpoints
+// Rate limiters
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false });
 app.use('/api/auth', authLimiter);
-// Rate limit sync — agents sync frequently; still cap to prevent abuse
 const syncLimiter = rateLimit({ windowMs: 60 * 1000, max: 60, standardHeaders: true, legacyHeaders: false });
 app.use('/api/sync', syncLimiter);
+const adminLimiter = rateLimit({ windowMs: 60 * 1000, max: 120, standardHeaders: true, legacyHeaders: false });
+app.use('/api/admin', adminLimiter);
+
+// Request logging (4xx/5xx only)
+app.use((req, res, next) => {
+    const start = Date.now();
+    res.on('finish', () => {
+        if (res.statusCode >= 400) {
+            console.warn(`[Cloud] ${req.method} ${req.path} ${res.statusCode} ${Date.now() - start}ms`);
+        }
+    });
+    next();
+});
 
 const PORT = process.env.PORT || 3001;
 const CLOUD_DB_DIR = path.join(__dirname, 'data');

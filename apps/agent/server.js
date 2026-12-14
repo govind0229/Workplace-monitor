@@ -275,8 +275,8 @@ app.use(helmet({
     crossOriginEmbedderPolicy: false
 }));
 app.use(cors({ origin: ['http://localhost:3000', 'app://localhost'] }));
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ limit: '50mb', extended: true }));
+app.use(express.json({ limit: '5mb' }));
+app.use(express.urlencoded({ limit: '5mb', extended: true }));
 
 const { getCloudApiUrl } = cloudSyncService;
 
@@ -357,6 +357,12 @@ app.put('/api/local/profile', async (req, res) => {
     // Accept both camelCase (avatarUrl) from web clients and snake_case (avatar_url) from legacy callers
     const { avatar_url: avatarUrlSnake, avatarUrl: avatarUrlCamel, password, name, phone, department, job_title } = req.body;
     const avatarUrl = avatarUrlCamel !== undefined ? avatarUrlCamel : avatarUrlSnake;
+    if (name !== undefined && !String(name).trim()) {
+        return res.status(400).json({ error: 'Name cannot be empty' });
+    }
+    if (password !== undefined && password !== '' && String(password).length < 8) {
+        return res.status(400).json({ error: 'Password must be at least 8 characters' });
+    }
     try {
         const response = await fetch(`${getCloudApiUrl()}/api/profile`, {
             method: 'PUT',
