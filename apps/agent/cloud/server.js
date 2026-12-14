@@ -3752,6 +3752,11 @@ app.get('/admin', (req, res) => {
     `);
 });
 
+app.use((err, req, res, next) => {
+    console.error('[Unhandled Error]', err?.message || err);
+    if (!res.headersSent) res.status(500).json({ error: 'Internal server error' });
+});
+
 app.listen(PORT, () => {
     console.log(`Oozee Cloud Server running on http://localhost:${PORT}`);
     console.log(`Admin Console Dashboard accessible at http://localhost:${PORT}/admin`);
