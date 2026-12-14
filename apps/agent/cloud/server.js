@@ -26,8 +26,10 @@ function verifyPassword(plain, stored) {
 }
 
 // Token helpers — HMAC-SHA256 signed, not bare base64
+const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 function signToken(payload) {
-    const data = Buffer.from(JSON.stringify(payload)).toString('base64url');
+    const withExp = { ...payload, exp: Date.now() + TOKEN_TTL_MS };
+    const data = Buffer.from(JSON.stringify(withExp)).toString('base64url');
     const sig = crypto.createHmac('sha256', TOKEN_SECRET).update(data).digest('base64url');
     return `${data}.${sig}`;
 }
@@ -41,7 +43,9 @@ function verifyToken(token) {
     const expected = crypto.createHmac('sha256', TOKEN_SECRET).update(data).digest('base64url');
     try {
         if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
-        return JSON.parse(Buffer.from(data, 'base64url').toString('utf-8'));
+        const payload = JSON.parse(Buffer.from(data, 'base64url').toString('utf-8'));
+        if (payload.exp && Date.now() > payload.exp) return null;
+        return payload;
     } catch { return null; }
 }
 
