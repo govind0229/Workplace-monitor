@@ -66,8 +66,9 @@ app.use('/api/admin/users', usersRoutes);
 // Centralized error handling middleware
 app.use((err, req, res, next) => {
   console.error('[API Server Error]', err);
-  res.status(err.status || 500).json({
-    error: err.message || 'Internal Server Error'
+  const status = err.status || err.statusCode || 500;
+  res.status(status).json({
+    error: status < 500 ? (err.message || 'Bad request') : 'Internal server error'
   });
 });
 
