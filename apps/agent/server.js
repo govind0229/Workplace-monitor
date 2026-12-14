@@ -745,7 +745,10 @@ setTimeout(runBackgroundLoop, 5000);
 
 app.post('/start', asyncHandler(async (req, res) => {
     const { project_id, include_automatic } = req.body || {};
-    let targetProjectId = project_id !== undefined ? (project_id || null) : null;
+    if (project_id !== undefined && project_id !== null && isNaN(parseInt(project_id))) {
+        return res.status(400).json({ error: 'project_id must be a number' });
+    }
+    let targetProjectId = project_id !== undefined ? (project_id ? parseInt(project_id) : null) : null;
 
     // Fetch default project if none provided
     if (targetProjectId === null) {
