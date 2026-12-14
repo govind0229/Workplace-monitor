@@ -1145,6 +1145,10 @@ app.get('/status', (req, res) => {
 
 app.post('/respond-idle-prompt', asyncHandler(async (req, res) => {
     const { choice } = req.body;
+    const VALID_CHOICES = ['meeting', 'designing', 'work_call', 'away', 'break'];
+    if (choice && !VALID_CHOICES.includes(choice)) {
+        return res.status(400).json({ error: 'Invalid choice value' });
+    }
 
     if (!pendingIdlePrompt) {
         return res.status(400).json({ error: 'No pending idle prompt' });
