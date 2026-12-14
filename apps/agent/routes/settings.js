@@ -86,13 +86,13 @@ router.post('/settings', asyncHandler(async (req, res) => {
     if (wellbeingGoals !== undefined) setSetting('wellbeingGoals', clamp(wellbeingGoals, 1, 50));
 
     if (slackSyncEnabled !== undefined) setSetting('slackSyncEnabled', slackSyncEnabled.toString());
-    if (slackUserToken !== undefined) setSetting('slackUserToken', slackUserToken);
-    if (slackStatusTextActive !== undefined) setSetting('slackStatusTextActive', slackStatusTextActive);
-    if (slackStatusEmojiActive !== undefined) setSetting('slackStatusEmojiActive', slackStatusEmojiActive);
-    if (slackStatusTextBreak !== undefined) setSetting('slackStatusTextBreak', slackStatusTextBreak);
-    if (slackStatusEmojiBreak !== undefined) setSetting('slackStatusEmojiBreak', slackStatusEmojiBreak);
+    if (slackUserToken !== undefined) setSetting('slackUserToken', String(slackUserToken).slice(0, 512));
+    if (slackStatusTextActive !== undefined) setSetting('slackStatusTextActive', String(slackStatusTextActive).slice(0, 100));
+    if (slackStatusEmojiActive !== undefined) setSetting('slackStatusEmojiActive', String(slackStatusEmojiActive).slice(0, 50));
+    if (slackStatusTextBreak !== undefined) setSetting('slackStatusTextBreak', String(slackStatusTextBreak).slice(0, 100));
+    if (slackStatusEmojiBreak !== undefined) setSetting('slackStatusEmojiBreak', String(slackStatusEmojiBreak).slice(0, 50));
     if (teamsSyncEnabled !== undefined) setSetting('teamsSyncEnabled', teamsSyncEnabled.toString());
-    if (teamsWebhookUrl !== undefined) setSetting('teamsWebhookUrl', teamsWebhookUrl);
+    if (teamsWebhookUrl !== undefined) setSetting('teamsWebhookUrl', String(teamsWebhookUrl).slice(0, 512));
 
     // Call global invalidate if it exists
     if (global.invalidateSettingsCache) {
