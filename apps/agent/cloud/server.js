@@ -250,6 +250,9 @@ function requireAdmin(req, res, next) {
     if (!user || (user.role !== 'admin' && user.role !== 'superadmin')) {
         return res.status(401).json({ error: 'Unauthorized. Admin access required.' });
     }
+    if (user.status === 'inactive') {
+        return res.status(403).json({ error: 'This account has been deactivated' });
+    }
     req.user = user;
     next();
 }
