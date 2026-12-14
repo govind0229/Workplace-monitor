@@ -1067,6 +1067,18 @@ app.put('/api/profile', (req, res) => {
     if (password && String(password).length < 8) {
         return res.status(400).json({ error: 'Password must be at least 8 characters' });
     }
+    if (name !== undefined && !String(name).trim()) {
+        return res.status(400).json({ error: 'Name cannot be empty' });
+    }
+    if (phone !== undefined && phone !== null && String(phone).length > 30) {
+        return res.status(400).json({ error: 'Phone must be 30 characters or fewer' });
+    }
+    if (department !== undefined && department !== null && String(department).length > 100) {
+        return res.status(400).json({ error: 'Department must be 100 characters or fewer' });
+    }
+    if (job_title !== undefined && job_title !== null && String(job_title).length > 100) {
+        return res.status(400).json({ error: 'Job title must be 100 characters or fewer' });
+    }
     try {
         if (password) {
             db.prepare('UPDATE users SET name = ?, password = ?, avatar_url = ?, phone = ?, department = ?, job_title = ? WHERE id = ?')
