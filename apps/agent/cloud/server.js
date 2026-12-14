@@ -932,15 +932,20 @@ app.put('/api/admin/users/:id', requireAdmin, (req, res) => {
             }
         }
 
+        const current = db.prepare('SELECT name, email, avatar_url FROM users WHERE id = ?').get(userId);
+        const finalName = name !== undefined ? String(name).trim() : current.name;
+        const finalEmail = email !== undefined ? email : current.email;
+        const finalAvatar = avatar_url !== undefined ? (avatar_url || '') : (current.avatar_url || '');
+
         if (password) {
             if (String(password).length < 8) {
                 return res.status(400).json({ error: 'Password must be at least 8 characters' });
             }
             db.prepare('UPDATE users SET name = ?, email = ?, password = ?, break_interval_override = ?, enforce_screen_lock_override = ?, avatar_url = ? WHERE id = ?')
-                .run(name, email, hashPassword(password), breakVal, lockVal, avatar_url || '', userId);
+                .run(finalName, finalEmail, hashPassword(password), breakVal, lockVal, finalAvatar, userId);
         } else {
             db.prepare('UPDATE users SET name = ?, email = ?, break_interval_override = ?, enforce_screen_lock_override = ?, avatar_url = ? WHERE id = ?')
-                .run(name, email, breakVal, lockVal, avatar_url || '', userId);
+                .run(finalName, finalEmail, breakVal, lockVal, finalAvatar, userId);
         }
         auditLog(req, 'user_updated', email || String(userId), `Updated account for ${name}`);
         res.json({ success: true });
