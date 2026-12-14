@@ -64,13 +64,13 @@ router.post('/', authenticate, async (req, res) => {
               date: s.date ? String(s.date) : null,
               startTime: s.start_time ? new Date(s.start_time) : null,
               endTime: s.end_time ? new Date(s.end_time) : null,
-              totalSeconds: parseInt(s.total_seconds) || 0,
-              status: s.status ? String(s.status) : null,
-              type: s.type ? String(s.type) : 'manual'
+              totalSeconds: Math.min(Math.max(parseInt(s.total_seconds) || 0, 0), 86400),
+              status: s.status ? String(s.status).slice(0, 50) : null,
+              type: s.type ? String(s.type).slice(0, 50) : 'manual'
             },
             update: {
               endTime: s.end_time ? new Date(s.end_time) : undefined,
-              totalSeconds: parseInt(s.total_seconds) || 0,
+              totalSeconds: Math.min(Math.max(parseInt(s.total_seconds) || 0, 0), 86400),
               status: s.status ? String(s.status) : undefined
             }
           });
@@ -127,11 +127,11 @@ router.post('/', authenticate, async (req, res) => {
               userId,
               localUsageId,
               date: u.date ? String(u.date) : null,
-              appName: String(u.app_name || 'Unknown'),
-              totalSeconds: parseInt(u.total_seconds) || 0
+              appName: String(u.app_name || 'Unknown').slice(0, 255),
+              totalSeconds: Math.min(Math.max(parseInt(u.total_seconds) || 0, 0), 86400)
             },
             update: {
-              totalSeconds: parseInt(u.total_seconds) || 0
+              totalSeconds: Math.min(Math.max(parseInt(u.total_seconds) || 0, 0), 86400)
             }
           });
         }
