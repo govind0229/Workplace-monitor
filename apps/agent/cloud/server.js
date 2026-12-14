@@ -2354,7 +2354,8 @@ app.get('/admin', (req, res) => {
             if (!c) { if (confirm(msg)) onYes(); return; }
             const el = document.createElement('div');
             el.style.cssText = 'background:var(--surface,#1e1e2e);border:1px solid var(--border);color:var(--text);padding:14px 16px;border-radius:10px;font-size:0.85rem;pointer-events:auto;box-shadow:0 4px 16px rgba(0,0,0,0.5);max-width:340px;';
-            el.innerHTML = '<div style="margin-bottom:12px;font-weight:600;">' + msg + '</div><div style="display:flex;gap:8px;justify-content:flex-end;"><button id="acNo" style="background:var(--surface);border:1px solid var(--border);color:var(--text);padding:6px 14px;border-radius:7px;cursor:pointer;font-family:inherit;font-size:0.8rem;">Cancel</button><button id="acYes" style="background:var(--danger,#ef4444);border:none;color:#fff;padding:6px 14px;border-radius:7px;cursor:pointer;font-family:inherit;font-size:0.8rem;font-weight:700;">Confirm</button></div>';
+            el.innerHTML = '<div style="margin-bottom:12px;font-weight:600;" id="acMsg"></div><div style="display:flex;gap:8px;justify-content:flex-end;"><button id="acNo" style="background:var(--surface);border:1px solid var(--border);color:var(--text);padding:6px 14px;border-radius:7px;cursor:pointer;font-family:inherit;font-size:0.8rem;">Cancel</button><button id="acYes" style="background:var(--danger,#ef4444);border:none;color:#fff;padding:6px 14px;border-radius:7px;cursor:pointer;font-family:inherit;font-size:0.8rem;font-weight:700;">Confirm</button></div>';
+            el.querySelector('#acMsg').textContent = msg;
             c.appendChild(el);
             el.querySelector('#acYes').onclick = () => { el.remove(); onYes(); };
             el.querySelector('#acNo').onclick = () => el.remove();

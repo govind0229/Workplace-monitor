@@ -13,7 +13,8 @@ function showConfirm(msg, onYes) {
     if (!c) { if (confirm(msg)) onYes(); return; }
     const el = document.createElement('div');
     el.style.cssText = 'background:#1e1e2e;border:1px solid rgba(255,255,255,0.1);color:#fafafa;padding:14px 16px;border-radius:10px;font-size:0.85rem;pointer-events:auto;box-shadow:0 4px 16px rgba(0,0,0,0.5);max-width:320px;';
-    el.innerHTML = `<div style="margin-bottom:12px;font-weight:600;">${msg}</div><div style="display:flex;gap:8px;justify-content:flex-end;"><button id="toastNo" style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.1);color:#fafafa;padding:6px 14px;border-radius:7px;cursor:pointer;font-family:inherit;font-size:0.8rem;">Cancel</button><button id="toastYes" style="background:#ef4444;border:none;color:#fff;padding:6px 14px;border-radius:7px;cursor:pointer;font-family:inherit;font-size:0.8rem;font-weight:700;">Confirm</button></div>`;
+    el.innerHTML = '<div style="margin-bottom:12px;font-weight:600;" id="toastMsg"></div><div style="display:flex;gap:8px;justify-content:flex-end;"><button id="toastNo" style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.1);color:#fafafa;padding:6px 14px;border-radius:7px;cursor:pointer;font-family:inherit;font-size:0.8rem;">Cancel</button><button id="toastYes" style="background:#ef4444;border:none;color:#fff;padding:6px 14px;border-radius:7px;cursor:pointer;font-family:inherit;font-size:0.8rem;font-weight:700;">Confirm</button></div>';
+    el.querySelector('#toastMsg').textContent = msg;
     c.appendChild(el);
     el.querySelector('#toastYes').onclick = () => { el.remove(); onYes(); };
     el.querySelector('#toastNo').onclick = () => el.remove();
