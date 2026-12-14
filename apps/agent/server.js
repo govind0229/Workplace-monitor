@@ -2386,6 +2386,11 @@ app.get('/wellness-report-data', (req, res) => {
     }
 });
 
+app.use((err, req, res, next) => {
+    console.error('[Unhandled Error]', err?.message || err);
+    res.status(500).json({ error: 'Internal server error' });
+});
+
 app.listen(PORT, '127.0.0.1', () => {
     console.log(`Server running on http://127.0.0.1:${PORT}`);
 });
