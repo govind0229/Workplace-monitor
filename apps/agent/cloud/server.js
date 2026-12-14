@@ -293,7 +293,7 @@ app.post('/api/auth/saml/check', (req, res) => {
         }
         res.json({ samlEnabled: false, companyLogo: null, companyName: null });
     } catch (err) {
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 
@@ -362,7 +362,7 @@ app.post('/api/auth/saml/callback', (req, res) => {
             <p>Authentication complete. You can close this window now.</p>
         `);
     } catch (err) {
-        res.status(500).send('SAML callback error: ' + err.message);
+        res.status(500).send('Authentication failed. Please try again.');
     }
 });
 
@@ -386,7 +386,7 @@ app.post('/api/auth/login', (req, res) => {
             user: { id: user.id, email: user.email, name: user.name, role: user.role, avatar_url: user.avatar_url || '', phone: user.phone || '', department: user.department || '', job_title: user.job_title || '' }
         });
     } catch (err) {
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 
@@ -490,7 +490,7 @@ app.post('/api/sync', (req, res) => {
 
         res.json({ success: true });
     } catch (err) {
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 
@@ -707,7 +707,7 @@ app.get('/api/admin/metrics', requireAdmin, (req, res) => {
             }
         });
     } catch (err) {
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 
@@ -741,7 +741,7 @@ app.put('/api/admin/branding', requireAdmin, (req, res) => {
         );
         res.json({ success: true });
     } catch (err) {
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 
@@ -769,7 +769,7 @@ app.post('/api/admin/tenant/settings', requireAdmin, (req, res) => {
         `).run(company_name ? String(company_name).trim() : null, company_domain ? String(company_domain).trim() : null, logo_url || '', saml_enabled ? 1 : 0, saml_entry_point || '', saml_issuer || '', saml_cert || '', tenant_id);
         res.json({ success: true });
     } catch (err) {
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 
@@ -802,7 +802,7 @@ app.post('/api/admin/policies', requireAdmin, (req, res) => {
         auditLog(req, 'policy_updated', `tenant:${tenant_id}`, `Break ${breakMins}min, lock=${enforce_screen_lock ? 1 : 0}, hours ${startHours}-${endHours}`);
         res.json({ success: true });
     } catch (err) {
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 
@@ -833,7 +833,7 @@ app.post('/api/admin/users', requireAdmin, (req, res) => {
         auditLog(req, 'user_created', email, `Created account for ${name}`);
         res.json({ success: true });
     } catch (err) {
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 
@@ -851,7 +851,7 @@ app.get('/api/admin/tenants', requireAdmin, (req, res) => {
         });
         res.json({ tenants: result });
     } catch (err) {
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 
@@ -879,7 +879,7 @@ app.post('/api/admin/tenants', requireAdmin, (req, res) => {
         auditLog(req, 'user_created', adminEmail, `Created tenant: ${result.name}`);
         res.status(201).json({ tenant: result });
     } catch (err) {
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 
@@ -893,7 +893,7 @@ app.get('/api/admin/users', requireAdmin, (req, res) => {
         const users = tenantId ? db.prepare(query).all(tenantId) : db.prepare(query).all();
         res.json({ users });
     } catch (err) {
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 
@@ -950,7 +950,7 @@ app.put('/api/admin/users/:id', requireAdmin, (req, res) => {
         auditLog(req, 'user_updated', email || String(userId), `Updated account for ${name}`);
         res.json({ success: true });
     } catch (err) {
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 
@@ -977,7 +977,7 @@ app.delete('/api/admin/users/:id', requireAdmin, (req, res) => {
         auditLog(req, 'user_deleted', targetUser ? targetUser.email : String(userId), targetUser ? `Deleted ${targetUser.name}` : null);
         res.json({ success: true });
     } catch (err) {
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 
@@ -997,7 +997,7 @@ app.put('/api/admin/users/:id/status', requireAdmin, (req, res) => {
         auditLog(req, active ? 'user_activated' : 'user_deactivated', existing.email, `${active ? 'Activated' : 'Deactivated'} ${existing.name}`);
         res.json({ success: true, status: newStatus });
     } catch (err) {
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 
@@ -1019,7 +1019,7 @@ app.put('/api/admin/users/:id/password', requireAdmin, (req, res) => {
         auditLog(req, 'user_updated', existing.email, `Password reset for ${existing.name}`);
         res.json({ success: true });
     } catch (err) {
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 
@@ -1053,7 +1053,7 @@ app.put('/api/admin/profile', requireAdmin, (req, res) => {
         }
         res.json({ success: true, name, email, avatar_url });
     } catch (err) {
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 
@@ -1077,7 +1077,7 @@ app.put('/api/profile', (req, res) => {
         }
         res.json({ success: true, avatar_url, name: name || user.name, phone, department, job_title });
     } catch (err) {
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 
@@ -1093,7 +1093,7 @@ app.post('/api/admin/policies/clear-overrides', requireAdmin, (req, res) => {
         db.prepare("UPDATE users SET break_interval_override = NULL, enforce_screen_lock_override = NULL WHERE tenant_id = ? AND role != 'admin'").run(tenant_id);
         res.json({ success: true });
     } catch (err) {
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 
@@ -1111,7 +1111,7 @@ app.get('/api/admin/audit', requireAdmin, (req, res) => {
         }
         res.json({ log: rows });
     } catch (err) {
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 
@@ -2418,7 +2418,7 @@ app.get('/admin', (req, res) => {
                 html += '</tbody></table>';
                 wrap.innerHTML = html;
             } catch (err) {
-                wrap.innerHTML = '<p style="color:var(--danger);text-align:center;padding:24px;">Error: ' + err.message + '</p>';
+                wrap.innerHTML = '<p style="color:var(--danger);text-align:center;padding:24px;">Error loading tenants. Please try again.</p>';
             }
         }
 
@@ -2539,7 +2539,7 @@ app.get('/admin', (req, res) => {
                 window._auditLogData = data.log || [];
                 filterAuditLog();
             } catch (err) {
-                wrap.innerHTML = '<p style="color:var(--danger);text-align:center;padding:24px;">Error: ' + err.message + '</p>';
+                wrap.innerHTML = '<p style="color:var(--danger);text-align:center;padding:24px;">Error loading audit log. Please try again.</p>';
             }
         }
 
@@ -2922,7 +2922,7 @@ app.get('/admin', (req, res) => {
                     tr.onclick = () => selectEmployee(emp.id);
                     
                     const statusClass = emp.status === 'active' ? 'active' : (emp.status === 'idle' ? 'idle' : 'offline');
-                    const statusLabel = (emp.status || 'offline').toUpperCase();
+                    const statusLabel = esc((emp.status || 'offline').toUpperCase());
                     const initial = esc(emp.name.slice(0,1).toUpperCase());
                     const userProfile = '<div class="timeline-user-profile">' +
                         '<div class="user-avatar" style="background:#e0f2fe; color:var(--accent); font-size:0.8rem; font-weight:700;">' + initial + '</div>' +
