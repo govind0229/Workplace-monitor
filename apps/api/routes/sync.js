@@ -141,7 +141,7 @@ router.post('/', authenticate, async (req, res) => {
     res.json({ success: true });
   } catch (err) {
     console.error('[Sync Error]', err);
-    res.status(500).json({ error: err.message || 'Telemetry sync failed' });
+    res.status(500).json({ error: 'Telemetry sync failed' });
   }
 });
 

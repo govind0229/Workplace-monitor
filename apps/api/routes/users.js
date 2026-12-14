@@ -77,7 +77,7 @@ router.post('/', async (req, res) => {
     res.status(201).json({ user });
   } catch (err) {
     console.error('[Users Create Error]', err);
-    res.status(500).json({ error: err.message || 'Failed to create user' });
+    res.status(500).json({ error: 'Failed to create user' });
   }
 });
 
@@ -151,7 +151,7 @@ router.put('/:id', async (req, res) => {
     res.json({ user });
   } catch (err) {
     console.error('[Users Update Error]', err);
-    res.status(500).json({ error: err.message || 'Failed to update user' });
+    res.status(500).json({ error: 'Failed to update user' });
   }
 });
 
@@ -173,7 +173,7 @@ router.put('/:id/password', async (req, res) => {
     res.json({ message: 'Password reset successfully' });
   } catch (err) {
     console.error('[Users Reset Password Error]', err);
-    res.status(500).json({ error: err.message || 'Failed to reset password' });
+    res.status(500).json({ error: 'Failed to reset password' });
   }
 });
 
@@ -189,7 +189,7 @@ router.delete('/:id', async (req, res) => {
     res.json({ message: 'User deleted' });
   } catch (err) {
     console.error('[Users Delete Error]', err);
-    res.status(500).json({ error: err.message || 'Failed to delete user' });
+    res.status(500).json({ error: 'Failed to delete user' });
   }
 });
 

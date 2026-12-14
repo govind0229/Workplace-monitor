@@ -102,7 +102,7 @@ router.post('/register', async (req, res) => {
     });
   } catch (err) {
     console.error('[Auth Register Error]', err);
-    res.status(500).json({ error: err.message || 'Failed to register account' });
+    res.status(500).json({ error: 'Failed to register account' });
   }
 });
 
@@ -162,7 +162,7 @@ router.post('/login', async (req, res) => {
     });
   } catch (err) {
     console.error('[Auth Login Error]', err);
-    res.status(500).json({ error: err.message || 'Failed to log in' });
+    res.status(500).json({ error: 'Failed to log in' });
   }
 });
 

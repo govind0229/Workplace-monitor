@@ -43,7 +43,7 @@ router.put('/', authenticate, async (req, res) => {
     res.json({ success: true, user });
   } catch (err) {
     console.error('[Profile PUT Error]', err);
-    res.status(500).json({ error: err.message || 'Failed to update profile' });
+    res.status(500).json({ error: 'Failed to update profile' });
   }
 });
 

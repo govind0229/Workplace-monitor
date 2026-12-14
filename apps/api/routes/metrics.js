@@ -204,7 +204,7 @@ router.get('/metrics', authenticate, requireRole('ADMIN', 'MANAGER'), async (req
     });
   } catch (err) {
     console.error('[Admin Metrics Error]', err);
-    res.status(500).json({ error: err.message || 'Failed to fetch admin metrics' });
+    res.status(500).json({ error: 'Failed to fetch admin metrics' });
   }
 });
 

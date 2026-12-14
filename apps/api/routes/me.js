@@ -142,7 +142,7 @@ router.get('/metrics', authenticate, async (req, res) => {
     });
   } catch (err) {
     console.error('[Me Metrics Error]', err);
-    res.status(500).json({ error: err.message || 'Failed to fetch personal metrics' });
+    res.status(500).json({ error: 'Failed to fetch personal metrics' });
   }
 });
 

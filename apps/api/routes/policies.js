@@ -50,7 +50,7 @@ router.get('/', authenticate, async (req, res) => {
     });
   } catch (err) {
     console.error('[Policies GET Error]', err);
-    res.status(500).json({ error: err.message || 'Failed to fetch policies' });
+    res.status(500).json({ error: 'Failed to fetch policies' });
   }
 });
 
@@ -125,7 +125,7 @@ router.put('/', authenticate, requireRole('ADMIN'), async (req, res) => {
     });
   } catch (err) {
     console.error('[Policies PUT Error]', err);
-    res.status(500).json({ error: err.message || 'Failed to update policy' });
+    res.status(500).json({ error: 'Failed to update policy' });
   }
 });
 
