@@ -3530,6 +3530,11 @@ app.get('/admin', (req, res) => {
                 payload.password = password;
             }
 
+            if (!name) { modalError.textContent = 'Name is required.'; modalError.style.display = 'block'; return; }
+            if (!email) { modalError.textContent = 'Email is required.'; modalError.style.display = 'block'; return; }
+            if (!userId && !password) { modalError.textContent = 'Password is required for new accounts.'; modalError.style.display = 'block'; return; }
+            if (password && password.length < 8) { modalError.textContent = 'Password must be at least 8 characters.'; modalError.style.display = 'block'; return; }
+
             const url = userId ? '/api/admin/users/' + userId : '/api/admin/users';
             const method = userId ? 'PUT' : 'POST';
 
