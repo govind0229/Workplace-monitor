@@ -65,12 +65,16 @@ function checkBurnoutPrevention() {
     }
 }
 
+const MAX_NOTIFICATION_QUEUE = 100;
 function sendNativeNotification(title, message) {
     notificationQueue.push({ title, message });
+    if (notificationQueue.length > MAX_NOTIFICATION_QUEUE) {
+        notificationQueue.splice(0, notificationQueue.length - MAX_NOTIFICATION_QUEUE);
+    }
     console.log(`[Queueing Notification] ${title}: ${message} (Queue length: ${notificationQueue.length})`);
 }
 
-const { db, startSession, getActiveSession, addEvent, updateSessionSeconds, completeSession, getDailyReport, getWeeklyReport, getMonthlyReport, getOfficeVisitsReport, getTodayTotal, getTodayManualTotal, hasNotifiedToday, getTodayAutomaticSession, recordAppUsage, getTodayAppUsage, getSetting, setSetting, getRecentlySentMessages, markMessageSent, createProject, getProjects, deleteProject, getProjectReport } = require('./db');
+const { db, startSession, getActiveSession, addEvent, updateSessionSeconds, completeSession, getDailyReport, getWeeklyReport, getMonthlyReport, getOfficeVisitsReport, getTodayTotal, getTodayManualTotal, hasNotifiedToday, getTodayAutomaticSession, recordAppUsage, getTodayAppUsage, getSetting, setSetting, getRecentlySentMessages, markMessageSent, createProject, getProjects, deleteProject, getProjectReport, getAuthToken, setAuthToken } = require('./db');
 const cors = require('cors');
 const { syncStatus } = require('./services/statusSyncService');
 const cloudSyncService = require('./services/cloudSyncService');
@@ -275,6 +279,33 @@ app.use(helmet({
     crossOriginEmbedderPolicy: false
 }));
 app.use(cors({ origin: ['http://localhost:3000', 'app://localhost'] }));
+
+// Loopback hardening: reject DNS-rebinding and cross-site requests.
+// - Host must be 127.0.0.1/localhost (any port) — a rebound hostname fails.
+// - Origin, when present, must be our webview/dashboard origins.
+const ALLOWED_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
+const ALLOWED_ORIGINS = new Set(['http://localhost:3000', 'http://127.0.0.1:3000', 'app://localhost']);
+app.use((req, res, next) => {
+    const rawHost = req.headers.host || '';
+    const host = rawHost.replace(/^\[(.+)\]/, '$1').replace(/:\d+$/, '').toLowerCase();
+    if (!ALLOWED_HOSTS.has(host)) {
+        return res.status(403).json({ error: 'Forbidden' });
+    }
+    const origin = req.headers.origin;
+    if (origin && !ALLOWED_ORIGINS.has(origin)) {
+        return res.status(403).json({ error: 'Forbidden' });
+    }
+    // Browsers always send Sec-Fetch-Site on cross-site requests; native
+    // clients (URLSession) send neither Origin nor Sec-Fetch-Site. Blocking
+    // cross-site fetch metadata closes the form-POST CSRF gap that the
+    // Origin check alone can't cover.
+    const fetchSite = req.headers['sec-fetch-site'];
+    if (fetchSite && fetchSite !== 'same-origin' && fetchSite !== 'same-site' && fetchSite !== 'none') {
+        return res.status(403).json({ error: 'Forbidden' });
+    }
+    next();
+});
+
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ limit: '5mb', extended: true }));
 
@@ -294,7 +325,7 @@ app.post('/api/local/auth', authLimiter, async (req, res) => {
         });
         if (response.ok) {
             const data = await response.json();
-            setSetting('auth_token', data.agentToken || data.token);
+            setAuthToken(data.agentToken || data.token);
             setSetting('auth_expired', '0');
             setSetting('user_email', data.user.email);
             setSetting('user_name', data.user.name);
@@ -317,7 +348,7 @@ app.post('/api/local/auth', authLimiter, async (req, res) => {
 });
 
 app.post('/api/local/logout', (req, res) => {
-    setSetting('auth_token', '');
+    setAuthToken('');
     setSetting('auth_expired', '0');
     setSetting('user_email', '');
     setSetting('user_name', '');
@@ -331,7 +362,7 @@ app.post('/api/local/logout', (req, res) => {
 });
 
 app.get('/api/local/status', (req, res) => {
-    const token = getSetting('auth_token');
+    const token = getAuthToken();
     if (!token) {
         return res.json({
             loggedIn: false,
@@ -355,7 +386,7 @@ app.get('/api/local/status', (req, res) => {
 });
 
 app.put('/api/local/profile', async (req, res) => {
-    const token = getSetting('auth_token');
+    const token = getAuthToken();
     if (!token) return res.status(401).json({ error: 'Unauthorized' });
     // Accept both camelCase (avatarUrl) from web clients and snake_case (avatar_url) from legacy callers
     const { avatar_url: avatarUrlSnake, avatarUrl: avatarUrlCamel, password, name, phone, department, job_title } = req.body;
@@ -1358,7 +1389,7 @@ app.post('/app-heartbeat', asyncHandler(async (req, res) => {
                     
                     // Penalize: rollback the last_break_notify so they instantly get a new popup!
                     const breakMinForRollback = parseInt(getCachedSetting('dynamicBreakInterval', '60'));
-                    const penaltyNotify = session.total_seconds - (breakMinForRollback * 60) - 60;
+                    const penaltyNotify = Math.max(0, session.total_seconds - (breakMinForRollback * 60) - 60);
                     stmtSetBreakNotify.run(penaltyNotify, session.id);
                     session.last_break_notify = penaltyNotify; // Update local memory
                 }
@@ -1842,7 +1873,7 @@ app.use('/', require('./routes/projects'));
 // --- Cloud Sync Endpoints ---
 app.get('/sync-status', (req, res) => {
     res.json({
-        enabled: Boolean(getSetting('auth_token')),
+        enabled: Boolean(getAuthToken()),
         cloudUrl: getCloudApiUrl(),
         lastAttempt: cloudSyncService.lastAttempt,
         lastResult: cloudSyncService.lastResult
@@ -1858,7 +1889,7 @@ app.get('/cloud-settings', (req, res) => {
     res.json({
         cloudApiUrl: getSetting('cloudApiUrl', ''),
         effectiveUrl: getCloudApiUrl(),
-        loggedIn: Boolean(getSetting('auth_token'))
+        loggedIn: Boolean(getAuthToken())
     });
 });
 

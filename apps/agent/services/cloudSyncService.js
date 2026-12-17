@@ -1,4 +1,4 @@
-const { db, getSetting, setSetting } = require('../db');
+const { db, getSetting, setSetting, getAuthToken: readAuthToken, setAuthToken } = require('../db');
 
 const DEFAULT_CLOUD_API_URL = 'http://localhost:3001';
 
@@ -22,7 +22,7 @@ class CloudSyncService {
     }
 
     async getAuthToken() {
-        return getSetting('auth_token');
+        return readAuthToken();
     }
 
     authHeaders(token) {
@@ -33,7 +33,7 @@ class CloudSyncService {
     // only recovery is a fresh login, so drop the token and flag it for the UI.
     handleUnauthorized() {
         console.warn('[Cloud Sync] Server rejected the stored token. Signing out locally; please log in again.');
-        setSetting('auth_token', '');
+        setAuthToken('');
         setSetting('auth_expired', '1');
         setSetting('policy_is_enforced', '0');
     }

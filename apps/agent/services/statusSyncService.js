@@ -13,7 +13,6 @@ function postJson(url, headers, body) {
                 hostname: parsedUrl.hostname,
                 path: parsedUrl.pathname + parsedUrl.search,
                 method: 'POST',
-                rejectUnauthorized: false,
                 headers: {
                     'Content-Type': 'application/json; charset=utf-8',
                     'Content-Length': Buffer.byteLength(bodyStr),

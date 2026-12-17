@@ -8,7 +8,18 @@ function asyncHandler(fn) {
     };
 }
 
-router.get('/settings', (req, res) => {
+const getSecret = async (key) => {
+    try {
+        const keytar = require('keytar');
+        const v = await keytar.getPassword('WorkplaceMonitor', key);
+        if (v) return v;
+    } catch { }
+    return getSetting(key, '');
+};
+
+const maskSecret = (v) => v ? '••••••••' : '';
+
+router.get('/settings', async (req, res) => {
     const goalHours = getSetting('goalHours', '4');
     const goalMinutes = getSetting('goalMinutes', '10');
     const breakInterval = getSetting('breakInterval', '60');
@@ -24,13 +35,13 @@ router.get('/settings', (req, res) => {
     const maxSkipsBeforeLock = getSetting('maxSkipsBeforeLock', '5');
 
     const slackSyncEnabled = getSetting('slackSyncEnabled', 'false');
-    const slackUserToken = getSetting('slackUserToken', '');
+    const slackUserToken = maskSecret(await getSecret('slackUserToken'));
     const slackStatusTextActive = getSetting('slackStatusTextActive', 'Focusing on Desk');
     const slackStatusEmojiActive = getSetting('slackStatusEmojiActive', ':laptop_computer:');
     const slackStatusTextBreak = getSetting('slackStatusTextBreak', 'Quick Break');
     const slackStatusEmojiBreak = getSetting('slackStatusEmojiBreak', ':coffee:');
     const teamsSyncEnabled = getSetting('teamsSyncEnabled', 'false');
-    const teamsWebhookUrl = getSetting('teamsWebhookUrl', '');
+    const teamsWebhookUrl = maskSecret(await getSecret('teamsWebhookUrl'));
     const wellbeingGoals = getSetting('wellbeingGoals', '8');
 
     res.json({
@@ -85,14 +96,24 @@ router.post('/settings', asyncHandler(async (req, res) => {
     if (maxSkipsBeforeLock !== undefined) setSetting('maxSkipsBeforeLock', clamp(maxSkipsBeforeLock, 1, 20));
     if (wellbeingGoals !== undefined) setSetting('wellbeingGoals', clamp(wellbeingGoals, 1, 50));
 
+    // Secrets go to the OS keychain, not the settings table
+    const setSecret = async (account, value) => {
+        try {
+            const keytar = require('keytar');
+            await keytar.setPassword('WorkplaceMonitor', account, String(value).slice(0, 512));
+            setSetting(account === 'slackUserToken' ? 'slackUserToken' : 'teamsWebhookUrl', '');
+        } catch {
+            setSetting(account === 'slackUserToken' ? 'slackUserToken' : 'teamsWebhookUrl', String(value).slice(0, 512));
+        }
+    };
     if (slackSyncEnabled !== undefined) setSetting('slackSyncEnabled', slackSyncEnabled.toString());
-    if (slackUserToken !== undefined) setSetting('slackUserToken', String(slackUserToken).slice(0, 512));
+    if (slackUserToken !== undefined && slackUserToken !== '••••••••') await setSecret('slackUserToken', slackUserToken);
     if (slackStatusTextActive !== undefined) setSetting('slackStatusTextActive', String(slackStatusTextActive).slice(0, 100));
     if (slackStatusEmojiActive !== undefined) setSetting('slackStatusEmojiActive', String(slackStatusEmojiActive).slice(0, 50));
     if (slackStatusTextBreak !== undefined) setSetting('slackStatusTextBreak', String(slackStatusTextBreak).slice(0, 100));
     if (slackStatusEmojiBreak !== undefined) setSetting('slackStatusEmojiBreak', String(slackStatusEmojiBreak).slice(0, 50));
     if (teamsSyncEnabled !== undefined) setSetting('teamsSyncEnabled', teamsSyncEnabled.toString());
-    if (teamsWebhookUrl !== undefined) setSetting('teamsWebhookUrl', String(teamsWebhookUrl).slice(0, 512));
+    if (teamsWebhookUrl !== undefined && teamsWebhookUrl !== '••••••••') await setSecret('teamsWebhookUrl', teamsWebhookUrl);
 
     // Call global invalidate if it exists
     if (global.invalidateSettingsCache) {

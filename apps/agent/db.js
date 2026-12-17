@@ -35,28 +35,81 @@ if (!dbPath.startsWith(dbBasePath)) { throw new Error('Invalid path'); }
 
 
 const crypto = require('crypto');
-// Helper to obtain the encryption key and its storage path.
-function getEncryptionKey() {
-  // Prefer using the appDataDir; fall back to project directory on permission errors.
-  let keyPath = path.join(appDataDir, '.db_key');
+const { execFileSync, spawnSync } = require('child_process');
+
+const KEYCHAIN_SERVICE = 'WorkplaceMonitor';
+const KEYCHAIN_DB_ACCOUNT = 'dbEncryptionKey';
+
+// macOS Keychain helpers (synchronous — this module loads before async init is possible).
+// Returns null when not on darwin or the keychain op fails; callers fall back to the key file.
+function keychainGet(account) {
+  if (process.platform !== 'darwin') return null;
   try {
-    if (fs.existsSync(keyPath)) {
-      return { key: fs.readFileSync(keyPath, 'utf8'), path: keyPath };
-    } else {
-      const newKey = crypto.randomBytes(32).toString('hex');
-      fs.writeFileSync(keyPath, newKey, { encoding: 'utf8', mode: 0o600 });
-      return { key: newKey, path: keyPath };
+    const out = execFileSync('/usr/bin/security', [
+      'find-generic-password', '-s', KEYCHAIN_SERVICE, '-a', account, '-w'
+    ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    return out.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+function keychainSet(account, secret) {
+  if (process.platform !== 'darwin') return false;
+  try {
+    // Bare -w makes `security` read the secret from stdin — keeps it out of ps args
+    const r = spawnSync('/usr/bin/security', [
+      'add-generic-password', '-s', KEYCHAIN_SERVICE, '-a', account, '-w', '-U'
+    ], { input: secret, encoding: 'utf8', stdio: ['pipe', 'ignore', 'ignore'] });
+    return r.status === 0;
+  } catch {
+    return false;
+  }
+}
+
+function keychainDelete(account) {
+  if (process.platform !== 'darwin') return;
+  try {
+    execFileSync('/usr/bin/security', [
+      'delete-generic-password', '-s', KEYCHAIN_SERVICE, '-a', account
+    ], { stdio: ['ignore', 'ignore', 'ignore'] });
+  } catch { }
+}
+
+// Helper to obtain the encryption key and its storage path.
+// Order: Keychain → legacy key file (migrated into Keychain on read) → generate new.
+function getEncryptionKey() {
+  const fromKeychain = keychainGet(KEYCHAIN_DB_ACCOUNT);
+  if (fromKeychain) return { key: fromKeychain, path: 'keychain' };
+
+  const readKeyFile = (keyPath) => fs.existsSync(keyPath) ? fs.readFileSync(keyPath, 'utf8').trim() : null;
+
+  try {
+    const keyPath = path.join(appDataDir, '.db_key');
+    const existing = readKeyFile(keyPath) || readKeyFile(path.join(__dirname, '.db_key'));
+    if (existing) {
+      // Migrate the file-based key into the Keychain, then remove the file copy
+      if (keychainSet(KEYCHAIN_DB_ACCOUNT, existing)) {
+        try { fs.unlinkSync(keyPath); } catch { }
+        try { fs.unlinkSync(path.join(__dirname, '.db_key')); } catch { }
+        return { key: existing, path: 'keychain' };
+      }
+      return { key: existing, path: keyPath };
     }
+
+    const newKey = crypto.randomBytes(32).toString('hex');
+    if (keychainSet(KEYCHAIN_DB_ACCOUNT, newKey)) {
+      return { key: newKey, path: 'keychain' };
+    }
+    fs.writeFileSync(keyPath, newKey, { encoding: 'utf8', mode: 0o600 });
+    return { key: newKey, path: keyPath };
   } catch (e) {
-    // Permission issue – fallback to a local file adjacent to this module.
     const fallbackPath = path.join(__dirname, '.db_key');
-    if (fs.existsSync(fallbackPath)) {
-      return { key: fs.readFileSync(fallbackPath, 'utf8'), path: fallbackPath };
-    } else {
-      const newKey = crypto.randomBytes(32).toString('hex');
-      fs.writeFileSync(fallbackPath, newKey, { encoding: 'utf8', mode: 0o600 });
-      return { key: newKey, path: fallbackPath };
-    }
+    const existing = readKeyFile(fallbackPath);
+    if (existing) return { key: existing, path: fallbackPath };
+    const newKey = crypto.randomBytes(32).toString('hex');
+    fs.writeFileSync(fallbackPath, newKey, { encoding: 'utf8', mode: 0o600 });
+    return { key: newKey, path: fallbackPath };
   }
 }
 
@@ -73,8 +126,6 @@ try {
   const fallbackJoined = path.join(fallbackDbBase, 'working_hours.db');
   const fallbackPath = path.normalize(fallbackJoined);
   db = new Database(fallbackPath);
-  // Update keyPath to use fallback directory as well
-  keyPath = path.join(__dirname, '.db_key');
 }
 
 db.pragma(`cipher = 'sqlcipher'`);
@@ -194,8 +245,53 @@ try { db.exec("ALTER TABLE sessions ADD COLUMN last_break_notify INTEGER DEFAULT
 try { db.exec("ALTER TABLE sessions ADD COLUMN project_id INTEGER REFERENCES projects(id)"); } catch (e) { }
 try { db.exec("ALTER TABLE sessions ADD COLUMN snooze_until INTEGER DEFAULT 0"); } catch (e) { }
 
+const KEYCHAIN_TOKEN_ACCOUNT = 'authToken';
+let _cachedAuthToken = undefined; // undefined = not loaded yet
+
+// Auth token lives in the Keychain, not the settings table (plaintext).
+// Reads migrate any legacy settings-stored token on first access; result is
+// cached so polling endpoints don't fork `security` on every request.
+function getAuthToken() {
+  if (_cachedAuthToken !== undefined) return _cachedAuthToken;
+
+  const fromKeychain = keychainGet(KEYCHAIN_TOKEN_ACCOUNT);
+  if (fromKeychain) {
+    _cachedAuthToken = fromKeychain;
+    return fromKeychain;
+  }
+  const legacy = db.prepare("SELECT value FROM settings WHERE key = 'auth_token'").get();
+  if (legacy && legacy.value) {
+    if (keychainSet(KEYCHAIN_TOKEN_ACCOUNT, legacy.value)) {
+      db.prepare("UPDATE settings SET value = '' WHERE key = 'auth_token'").run();
+    }
+    _cachedAuthToken = legacy.value;
+    return legacy.value;
+  }
+  _cachedAuthToken = null;
+  return null;
+}
+
+function setAuthToken(token) {
+  if (!token) {
+    keychainDelete(KEYCHAIN_TOKEN_ACCOUNT);
+    db.prepare("UPDATE settings SET value = '' WHERE key = 'auth_token'").run();
+    _cachedAuthToken = null;
+    return;
+  }
+  _cachedAuthToken = token;
+  if (keychainSet(KEYCHAIN_TOKEN_ACCOUNT, token)) {
+    db.prepare("UPDATE settings SET value = '' WHERE key = 'auth_token'").run();
+    return;
+  }
+  // Fallback when no keychain available (non-macOS): keep legacy settings storage
+  db.prepare("INSERT INTO settings (key, value) VALUES ('auth_token', ?) ON CONFLICT(key) DO UPDATE SET value = ?")
+    .run(token, token);
+}
+
 module.exports = {
   db,
+  getAuthToken,
+  setAuthToken,
   startSession: (type = 'manual', projectId = null) => {
     const info = db.prepare("INSERT INTO sessions (status, last_tick, type, project_id, date) VALUES ('active', CURRENT_TIMESTAMP, ?, ?, date('now', 'localtime'))").run(type, projectId);
     return info.lastInsertRowid;

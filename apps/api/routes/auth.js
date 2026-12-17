@@ -23,6 +23,8 @@ function generateTokens(user) {
 
 // POST /register
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Computed with the same bcrypt lib so prefix/variant behavior can't diverge
+const DUMMY_HASH = bcrypt.hashSync('never-a-real-password', 10);
 
 router.post('/register', async (req, res) => {
   try {
@@ -123,11 +125,12 @@ router.post('/login', async (req, res) => {
       include: { company: true }
     });
 
+    // Always run a bcrypt compare so unknown emails can't be told apart by response time
+    const isMatch = await bcrypt.compare(password, user ? user.password : DUMMY_HASH);
     if (!user) {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
 
-    const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
