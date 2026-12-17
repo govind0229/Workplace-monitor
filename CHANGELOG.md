@@ -2,7 +2,7 @@
 
 All notable changes to WorkplaceMonitor will be documented in this file.
 
-## [Unreleased]
+## [9.2.0] - 2026-12-17
 
 ### Security
 - **Loopback request guard (agent)** — Host allowlist, Origin allowlist, and `Sec-Fetch-Site` rejection on `127.0.0.1:3000`. Blocks DNS-rebinding and cross-site form-POST CSRF while leaving native (URLSession) clients unaffected.
