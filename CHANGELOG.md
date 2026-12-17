@@ -2,6 +2,27 @@
 
 All notable changes to WorkplaceMonitor will be documented in this file.
 
+## [Unreleased]
+
+### Security
+- **Loopback request guard (agent)** — Host allowlist, Origin allowlist, and `Sec-Fetch-Site` rejection on `127.0.0.1:3000`. Blocks DNS-rebinding and cross-site form-POST CSRF while leaving native (URLSession) clients unaffected.
+- **Secrets moved to macOS Keychain** — SQLCipher DB key, cloud `authToken`, Slack user token, and Teams webhook now live in Keychain (service `WorkplaceMonitor`). Legacy `.db_key` file and plaintext settings values auto-migrate and are deleted. `GET /settings` returns masked secrets.
+- **Keychain writes via stdin** — secrets no longer appear in `ps` process arguments; `setAuthToken('')` deletes the keychain item so logout actually revokes.
+- **Auth token cache** — `getAuthToken` caches in-process so polling endpoints don't fork `security` per request.
+- **TLS verification enabled** — removed `rejectUnauthorized: false` from Slack/Teams HTTPS calls.
+- **Login timing oracle closed (api)** — `/api/auth/login` always runs a bcrypt compare (dummy hash computed at module load), so unknown emails are indistinguishable by response time.
+- **Notification queue bounded** — capped at 100 entries (drops oldest), fixing a memory-DoS surface.
+- **Break-penalty clamp** — `last_break_notify` rollback can no longer go negative.
+
+### Fixed
+- `apps/api/routes/auth.js` — removed duplicated `if (!isMatch)` block that broke module load.
+- `apps/agent/db.js` — removed `const` reassignment in the DB-open fallback path.
+
+### Docs
+- Added `ARCHITECTURE.md` — Mermaid diagrams: system overview, agent internals, ER schema, secrets flow, trust boundaries.
+- Rewrote `README.md` for the monorepo (agent / api / web / win-agent) and current security model.
+- Rewrote `SECURITY.md` — supported versions, security model per component, pre-production checklist.
+
 ## [9.1.0] - 2026-06-30
 
 ### Added

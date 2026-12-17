@@ -1,5 +1,10 @@
 # System Architecture & Development Guide
 
+> **Updated:** the project is now a monorepo — `apps/agent` (this app), `apps/api` (cloud sync/policy API), `apps/web` (Next.js admin dashboard), `apps/win-agent` (C# stub).
+> Current diagrams + secrets flow live in the root **[ARCHITECTURE.md](../../../ARCHITECTURE.md)**.
+> Security changes since this doc was written: SQLCipher DB, Keychain-stored secrets, Host/Origin/`Sec-Fetch-Site` request guard on :3000, TLS verify on outbound calls.
+> Sections below describe the agent's internal design and remain accurate.
+
 This document details the software architecture, database schema, and guidelines for future development on the **Workplace Monitor** application.
 
 ![Workplace Monitor System Architecture](architecture_diagram.png)

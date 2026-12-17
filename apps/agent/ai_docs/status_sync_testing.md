@@ -2,6 +2,8 @@
 
 This guide details how to verify and test the Slack and Microsoft Teams status synchronization feature in the Workplace Monitor app.
 
+> **Updated behavior:** tokens/webhooks save to the **macOS Keychain**, `GET /settings` shows `••••••••`. When testing POSTs, only send a field when changing it — a masked value is ignored server-side (not written). Outbound HTTPS now verifies certificates, so tests against invalid-cert endpoints will fail correctly.
+
 ---
 
 ## 1. Interactive Testing via the Web UI (Recommended)

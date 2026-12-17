@@ -2,6 +2,8 @@
 
 This document serves as the implementation specification and technical blueprint for the required features to be added in the next phases of development.
 
+> **Status note:** specs below are still open. New required items added by the security pass: (a) restrict `cloudApiUrl` changes on `/cloud-settings`, (b) rotate `JWT_SECRET` before deployment, (c) HTTPS in front of `apps/api`, (d) per-user policy-override endpoint (`breakIntervalOverride`/`enforceScreenLockOverride` exist in schema but no API sets them), (e) decide Rust agent vs. C# `win-agent`.
+
 ---
 
 ## 1. macOS Focus Mode (Do Not Disturb) Integration

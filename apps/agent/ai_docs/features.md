@@ -4,6 +4,17 @@ This document provides a detailed technical breakdown of the features designed a
 
 ---
 
+## 0. Security Hardening Pass (latest)
+
+* **Loopback request guard** — middleware on `server.js` enforces a Host allowlist (`127.0.0.1`, `localhost`, `[::1]` — bracket-aware IPv6 parse), an Origin allowlist, and `Sec-Fetch-Site` rejection of cross-site requests. Blocks DNS-rebinding and browser CSRF; native URLSession clients unaffected.
+* **macOS Keychain secrets** — SQLCipher DB key, cloud `authToken`, Slack user token, Teams webhook moved out of SQLite/files into Keychain (service `WorkplaceMonitor`). Auto-migration wipes legacy `.db_key` and plaintext settings. Writes go via stdin so secrets never appear in `ps`. `setAuthToken('')` deletes the item; `getAuthToken` caches in-process.
+* **Masked secrets API** — `GET /settings` returns `••••••••`; re-saving a masked value does not clobber the real secret.
+* **Outbound TLS verify** — `rejectUnauthorized: false` removed from Slack/Teams calls.
+* **Login timing parity (cloud API)** — `/api/auth/login` always bcrypt-compares (dummy hash computed at load).
+* **Bounds** — `notificationQueue` capped at 100; break-penalty `last_break_notify` clamped ≥ 0.
+
+---
+
 ## 1. Top Apps Timeline Range Filter
 Allows users to switch the "Top Apps Timeline" chart between **1 Day**, **1 Week**, and **1 Month** views.
 

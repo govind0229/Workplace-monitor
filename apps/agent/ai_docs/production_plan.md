@@ -1,5 +1,11 @@
 # Workplace Monitor: Production-Ready Roadmap & Plan
 
+> **Status update (security pass, this branch):** Phase 1 is now mostly DONE —
+> SQLCipher encryption ✅, Keychain secret storage (db key, auth token, Slack/Teams) ✅,
+> Helmet + loopback bind + Host/Origin/`Sec-Fetch-Site` guard ✅, TLS verify on outbound ✅.
+> Remaining from Phase 1: rotate `JWT_SECRET`, HTTPS for `apps/api`, restrict `/cloud-settings` URL.
+> See root `SECURITY.md` for the current model and `ARCHITECTURE.md` for diagrams.
+
 This document outlines the technical requirements, architectural enhancements, security standards, and deployment pipelines required to take the Workplace Monitor from a local development tool to a production-grade, secure, and distributable macOS desktop application.
 
 ---

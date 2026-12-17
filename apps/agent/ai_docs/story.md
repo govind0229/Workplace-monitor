@@ -14,6 +14,17 @@ This document chronicles the development, technical challenges, and solutions im
   - Added a callback in the Swift app (`windowShouldClose`) to hit `/dismiss-break-reminder`, ensuring dismissals from window closing are recorded and rescheduled properly.
   - Enforced a minimum requirement of 30 minutes of active work before any break alerts are allowed to trigger on system boot.
 
+### 2. The Security Hardening Pass (latest chapter)
+* **The Problem:** A full audit found the loopback server was reachable from any webpage (DNS-rebind + form-POST CSRF), the SQLCipher key and all secrets sat in plaintext on disk/in the DB, outbound Slack/Teams calls skipped TLS verification, logout left a live token in the Keychain, and secrets passed through `ps`-visible CLI args.
+* **The Solution:**
+  - Added a Host/Origin/`Sec-Fetch-Site` guard middleware — kills rebinding and browser CSRF while leaving native URLSession clients working.
+  - Moved all secrets (DB key, auth token, Slack token, Teams webhook) into the macOS Keychain with auto-migration, stdin-based writes, deletion on logout, and masked `GET /settings` responses.
+  - Removed `rejectUnauthorized: false`; enabled certificate verification.
+  - Closed the login timing oracle on the API with an always-compare dummy hash.
+  - Bounded the notification queue and clamped the break-penalty rollback.
+  - Rewrote `README.md`/`SECURITY.md`/`CONTRIBUTING.md` and added `ARCHITECTURE.md` with Mermaid diagrams documenting the new model.
+* **Still open:** rotate `JWT_SECRET`, HTTPS for the cloud API, restrict `cloudApiUrl` changes, decide the Rust vs C# cross-platform agent path.
+
 ### 2. Verified Breaks & Strict Enforcement
 * **The Problem:** Users could repeatedly snooze or skip breaks, negating the health benefits of the burnout prevention system.
 * **The Solution:**

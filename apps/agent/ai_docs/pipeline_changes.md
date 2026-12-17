@@ -2,6 +2,8 @@
 
 This document outlines the pipeline updates required to compile the C# Windows Tracking Agent, upload the compiled artifacts as release assets, and automatically push a Homebrew Formula update to the developer Tap repository (`govind0229/homebrew-tap`).
 
+> **Status note:** current workflows are `auto-test.yml`, `pr-checks.yml` (`.version` bump, Node 20), `build-release.yml`. If the Rust agent (`apps/agent-rs`) replaces the C# path, the `build-windows` job should target `cargo build --release` per OS instead of .NET.
+
 ---
 
 ## 1. Overview of Pipeline Flow

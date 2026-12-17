@@ -1,5 +1,7 @@
 # Windows Support Implementation Plan
 
+> **Status update:** `apps/win-agent` (`Program.cs`, C#/.NET) is still a stub. A unified **Rust agent** covering Windows/macOS/Linux is under evaluation (`apps/agent-rs` scaffold) — estimated ~4–6 weeks for full 3-platform port, ~2.5–3 weeks macOS-only. If the Rust port proceeds, this C# path is superseded. Plan below kept for reference.
+
 This document outlines the technical plan to add Windows support for the Workplace Monitor, enabling native background tracking, automatic startup, and command-line installation using Scoop/Winget (Windows equivalents of macOS Homebrew).
 
 ---

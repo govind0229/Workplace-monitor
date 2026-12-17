@@ -2,6 +2,8 @@
 
 This document outlines high-value, unimplemented features and backend enhancements to further evolve the **Workplace Monitor** application.
 
+> **Status note:** several former security items are now DONE (Keychain storage, request guard, TLS verify — see `features.md` §0 and root `SECURITY.md`). New items since this doc: restrict `POST /cloud-settings` `cloudApiUrl` (token-exfil vector), per-boot CSRF token, and the **Rust cross-platform agent** (`apps/agent-rs`) to unify mac/Win/Linux.
+
 ---
 
 ## 1. macOS Focus Mode (Do Not Disturb) Integration

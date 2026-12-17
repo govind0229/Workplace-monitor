@@ -2,6 +2,8 @@
 
 This guide describes how to configure Slack User Tokens and Microsoft Teams Webhook URLs to enable status synchronization in the Workplace Monitor app.
 
+> **Security note:** tokens/webhooks entered here are stored in the **macOS Keychain** (service `WorkplaceMonitor`), not the SQLite DB. `GET /settings` returns `••••••••`; re-saving a masked value does not overwrite the real secret. HTTPS calls verify certificates.
+
 ---
 
 ## 1. Slack Status Sync Setup
