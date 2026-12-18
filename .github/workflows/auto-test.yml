@@ -1,0 +1,49 @@
+name: Auto Test CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  auto-test:
+    name: Automated Monorepo Tests & Build Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: ⬇️ Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: 🟢 Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 📦 Install Monorepo Dependencies
+        run: npm install
+
+      - name: 🗄️ Validate Prisma Schema & Generate Client
+        run: |
+          npx prisma validate --schema=apps/api/prisma/schema.prisma
+          npx prisma generate --schema=apps/api/prisma/schema.prisma
+          # Generated client must land next to the hoisted @prisma/client (root node_modules).
+          # If it landed under apps/api/node_modules instead, regenerate there explicitly.
+          if [ ! -f node_modules/.prisma/client/default.js ]; then
+            echo "Client missing at root — regenerating from apps/api"
+            (cd apps/api && npx prisma generate)
+          fi
+          test -f node_modules/.prisma/client/default.js && echo "✔ Prisma client generated"
+
+      - name: 🧪 Execute Monorepo Auto-Tests
+        env:
+          JWT_SECRET: ci-test-secret-not-for-production
+          WORKMONITOR_APP_DATA_DIR: /tmp/workplace-monitor-test
+        run: npm test
+
+      - name: 🏗️ Verify Web Production Build
+        run: npm run build:web

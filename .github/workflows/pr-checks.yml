@@ -78,16 +78,35 @@ jobs:
           
           echo "Success: Version v$VERSION is a valid increment over $LATEST_VERSION."
 
+      - name: Generate Prisma Client
+        run: |
+          npx prisma validate --schema=apps/api/prisma/schema.prisma
+          npx prisma generate --schema=apps/api/prisma/schema.prisma
+          if [ ! -f node_modules/.prisma/client/default.js ]; then
+            (cd apps/api && npx prisma generate)
+          fi
+          test -f node_modules/.prisma/client/default.js
+
+      - name: Run Automated Tests
+        env:
+          JWT_SECRET: ci-test-secret-not-for-production
+          WORKMONITOR_APP_DATA_DIR: /tmp/workplace-monitor-test
+        run: npm test
+
       - name: Compile Swift Native App
         run: |
           # Ensure the swift file can be successfully compiled without errors
-          swiftc mac_utility.swift -framework WebKit -o /tmp/mac_utility_test
+          SWIFT_PATH="apps/agent/mac_utility.swift"
+          if [ ! -f "$SWIFT_PATH" ]; then
+            SWIFT_PATH="mac_utility.swift"
+          fi
+          swiftc "$SWIFT_PATH" -framework WebKit -o /tmp/mac_utility_test
           echo "Swift compilation successful."
 
       - name: Check Bash Scripts Syntax
         run: |
           # Validates bash files for syntax errors
-          for script in pkg_installer/*.sh scripts/*.sh; do
+          for script in scripts/*.sh apps/agent/*.sh apps/agent/scripts/*.sh apps/agent/pkg_installer/*.sh; do
             if [ -f "$script" ]; then
               bash -n "$script"
               echo "Syntax OK: $script"

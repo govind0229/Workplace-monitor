@@ -1,0 +1,12 @@
+{
+  "version": "1.0.0",
+  "description": "Workplace activity tracker and status sync monitor.",
+  "homepage": "https://github.com/govind0229/Workplace-monitor",
+  "license": "ISC",
+  "url": "https://github.com/govind0229/Workplace-monitor/releases/download/v1.0.0/workplace-monitor-win.zip",
+  "bin": "win_utility.exe",
+  "shortcuts": [
+    ["win_utility.exe", "Workplace Monitor Launcher"]
+  ],
+  "persist": "data"
+}

@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="light dark">
+  <title>Time for a Break!</title>
+  <style>
+    :root {
+      --primary: #8b5cf6;
+      --primary-dim: rgba(139, 92, 246, 0.15);
+      --secondary: #10b981;
+      --secondary-dim: rgba(16, 185, 129, 0.15);
+      --bg: transparent;
+      --container-bg: rgba(20, 20, 30, 0.93);
+      --surface: rgba(255, 255, 255, 0.02);
+      --surface-hover: rgba(255, 255, 255, 0.05);
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #fafafa;
+      --text-dim: #a1a1aa;
+      --accent: #f59e0b;
+      --radius: 16px;
+      --radius-sm: 10px;
+      --blur: blur(20px);
+      --shadow: 0 16px 36px rgba(0, 0, 0, 0.5);
+    }
+    body[data-theme="light"] {
+      --primary: #8b5cf6;
+      --primary-dim: rgba(139, 92, 246, 0.1);
+      --secondary: #059669;
+      --secondary-dim: rgba(5, 150, 105, 0.1);
+      --container-bg: rgba(255, 255, 255, 0.95);
+      --border: rgba(0, 0, 0, 0.08);
+      --surface: rgba(0, 0, 0, 0.03);
+      --surface-hover: rgba(0, 0, 0, 0.06);
+      --text: #0f172a;
+      --text-dim: #475569;
+      --shadow: 0 16px 36px rgba(0, 0, 0, 0.15);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 10px 12px 14px 12px;
+      background: transparent;
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      height: auto;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .popup-container {
+      width: 100%;
+      height: auto;
+      background: var(--container-bg);
+      backdrop-filter: var(--blur);
+      -webkit-backdrop-filter: var(--blur);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow);
+      animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes slideUp {
+      from {
+        transform: translateY(20px);
+        opacity: 0;
+      }
+      to {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    }
+
+    .break-reminder-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .break-reminder-cup-wrapper {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 38px;
+      height: 38px;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.25);
+      border-radius: 10px;
+      color: var(--secondary);
+      box-shadow: 0 0 15px rgba(16, 185, 129, 0.1);
+    }
+
+    .breathing-cup {
+      font-size: 1.2rem;
+      animation: cupBreathing 2.5s infinite ease-in-out;
+    }
+
+    @keyframes cupBreathing {
+      0% { transform: scale(1); filter: drop-shadow(0 0 0px var(--secondary)); }
+      50% { transform: scale(1.15) rotate(5deg); filter: drop-shadow(0 0 8px var(--secondary)); }
+      100% { transform: scale(1); filter: drop-shadow(0 0 0px var(--secondary)); }
+    }
+
+    .header-info h2 {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin: 0 0 1px 0;
+      color: var(--text);
+      letter-spacing: -0.01em;
+    }
+
+    .break-subtitle {
+      font-size: 0.75rem;
+      color: var(--text-dim);
+    }
+
+    .break-reminder-body {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+
+    .break-description {
+      font-size: 0.85rem;
+      color: var(--text);
+      line-height: 1.35;
+      margin: 0 0 6px 0;
+    }
+
+    .break-description strong {
+      color: var(--secondary);
+      font-weight: 700;
+    }
+
+    .break-message-bubble {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 6px 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 8px;
+    }
+
+    .bubble-icon {
+      font-size: 1rem;
+      flex-shrink: 0;
+    }
+
+    #breakMessageText {
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      line-height: 1.3;
+      margin: 0;
+    }
+
+    .break-actions-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
+    .break-action-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 4px;
+      width: 100%;
+      padding: 8px 4px !important;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      cursor: pointer;
+      color: inherit;
+      outline: none;
+      transition: all 0.25s cubic-bezier(0.25, 0.8, 0.25, 1);
+    }
+
+    .break-action-card {
+      pointer-events: auto;
+    }
+
+    .break-action-card:hover {
+      background: var(--surface-hover) !important;
+      transform: translateY(-2px);
+    }
+
+    .break-action-card.pause-card:hover {
+      border-color: var(--secondary) !important;
+      box-shadow: 0 8px 20px -6px rgba(16, 185, 129, 0.2);
+    }
+
+    .break-action-card.coffee-card:hover {
+      border-color: #f59e0b !important;
+      box-shadow: 0 8px 20px -6px rgba(245, 158, 11, 0.2);
+    }
+
+    .break-action-card.walk-card:hover {
+      border-color: #38bdf8 !important;
+      box-shadow: 0 8px 20px -6px rgba(56, 189, 248, 0.2);
+    }
+
+    .break-action-card.snooze-card:hover {
+      border-color: #a855f7 !important;
+      box-shadow: 0 8px 20px -6px rgba(168, 85, 247, 0.2);
+    }
+
+    .break-action-card.lunch-card:hover {
+      border-color: #3b82f6 !important;
+      box-shadow: 0 8px 20px -6px rgba(59, 130, 246, 0.2);
+    }
+
+    .break-action-card.dinner-card:hover {
+      border-color: #ec4899 !important;
+      box-shadow: 0 8px 20px -6px rgba(236, 72, 153, 0.2);
+    }
+
+    .break-action-card.dynamic-card:hover {
+      border-color: var(--hover-color, var(--secondary)) !important;
+      box-shadow: 0 8px 20px -6px rgba(128, 128, 128, 0.2);
+    }
+
+    .action-emoji {
+      font-size: 1.2rem;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    
+    .action-emoji svg {
+      width: 1.5rem;
+      height: 1.5rem;
+    }
+
+    .action-content {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      width: 100%;
+    }
+
+    .action-title {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .snooze-select {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 0.72rem;
+      font-weight: 500;
+      padding: 3px 6px;
+      margin-top: 2px;
+      outline: none;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.2s ease;
+      text-align: center;
+      pointer-events: auto;
+      position: relative;
+      z-index: 10;
+    }
+
+    .snooze-select:hover {
+      background: var(--surface-hover);
+      border-color: var(--accent);
+    }
+
+    .snooze-select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px var(--primary-dim);
+    }
+
+    .snooze-select option {
+      background: var(--container-bg);
+      color: var(--text);
+      padding: 2px 4px;
+    }
+
+    .break-dismiss-button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+      padding: 6px 8px !important;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text-dim);
+      font-size: 0.8rem;
+      font-weight: 500;
+      cursor: pointer;
+      margin-top: 10px;
+      transition: all 0.25s ease;
+      outline: none;
+    }
+
+    .break-dismiss-button:hover {
+      background: rgba(56, 189, 248, 0.04);
+      border-color: rgba(56, 189, 248, 0.25);
+      color: #38bdf8;
+      box-shadow: 0 4px 12px rgba(56, 189, 248, 0.08);
+    }
+  </style>
+</head>
+<body>
+  <div class="popup-container">
+    <div class="break-reminder-header">
+      <div class="break-reminder-cup-wrapper">
+        <div class="breathing-cup">☕</div>
+      </div>
+      <div class="header-info">
+        <h2>Time for a Break!</h2>
+        <span class="break-subtitle">Wellness &amp; Focus Guard</span>
+      </div>
+    </div>
+    
+    <div class="break-reminder-body">
+      <p class="break-description">You've been working continuously for <strong id="breakElapsedText">...</strong>.</p>
+      
+      <div class="break-message-bubble">
+        <span class="bubble-icon">💡</span>
+        <p id="breakMessageText">Loading your wellness status...</p>
+      </div>
+      
+      <div class="break-actions-grid" id="dynamicBreakGrid">
+        <!-- Dynamic options injected here via JS -->
+      </div>
+
+      <!-- Option: Snooze with Dropdown (Always injected below grid, but we can put it inside the grid at the end dynamically or keep it here if we want it separate. Actually, let's put it back in the grid dynamically to preserve layout) -->
+
+      <!-- Full-width Start Break Button -->
+      <button class="break-dismiss-button" id="btnDismiss">
+        <span>🏃‍♂️ Start Break (Requires 3 mins idle)</span>
+      </button>
+    </div>
+  </div>
+
+  <script src="shared-activities.js"></script>
+  <script>
+    const savedTheme = localStorage.getItem('theme') || 'system';
+    let activeTheme = savedTheme;
+    if (savedTheme === 'system') {
+        activeTheme = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    }
+    document.body.setAttribute('data-theme', activeTheme);
+    
+    window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', e => {
+        if (localStorage.getItem('theme') === 'system') {
+            document.body.setAttribute('data-theme', e.matches ? 'light' : 'dark');
+        }
+    });
+    // Safe bridge call
+    function closeWindow() {
+      if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.closeBreakPopup) {
+        window.webkit.messageHandlers.closeBreakPopup.postMessage(null);
+      }
+    }
+
+    // Dynamic height reporting to native Swift window
+    function sendHeightToNative() {
+      // Calculate scroll height of body + room for margins/shadows
+      const height = document.documentElement.scrollHeight;
+      if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.updateHeight) {
+        window.webkit.messageHandlers.updateHeight.postMessage(height);
+      }
+    }
+
+    // Watch for size changes and update window dynamically
+    if (typeof ResizeObserver !== 'undefined') {
+      const resizeObserver = new ResizeObserver(() => {
+        sendHeightToNative();
+      });
+      resizeObserver.observe(document.body);
+    } else {
+      window.addEventListener('load', sendHeightToNative);
+    }
+
+    function formatMins(totalMins) {
+      if (totalMins < 60) {
+        return `${totalMins} ${totalMins === 1 ? 'minute' : 'minutes'}`;
+      }
+      const hrs = Math.floor(totalMins / 60);
+      const mins = totalMins % 60;
+      const hrsStr = `${hrs} ${hrs === 1 ? 'hour' : 'hours'}`;
+      if (mins === 0) {
+        return hrsStr;
+      }
+      return `${hrsStr} and ${mins} ${mins === 1 ? 'minute' : 'minutes'}`;
+    }
+
+    async function loadStatus() {
+      try {
+        const response = await fetch('/status');
+        const data = await response.json();
+        if (data.pending_break_reminder) {
+          const mins = data.pending_break_reminder.minutes;
+          const snoozeCount = data.pending_break_reminder.snoozeCount || 0;
+          document.getElementById('breakElapsedText').textContent = formatMins(mins);
+          document.getElementById('breakMessageText').textContent = data.pending_break_reminder.message || 'Take a moment to stretch and rest your eyes.';
+          
+          if (snoozeCount >= 2) {
+             document.querySelector('.popup-container').style.border = '2px solid #ef4444';
+             document.querySelector('.break-reminder-cup-wrapper').style.background = 'rgba(239, 68, 68, 0.12)';
+             document.querySelector('.break-reminder-cup-wrapper').style.color = '#ef4444';
+             document.querySelector('.breathing-cup').innerHTML = '⚠️';
+             const btn = document.getElementById('btnDismiss');
+             btn.innerHTML = '<span>🔒 Must wait 10s...</span>';
+             btn.disabled = true;
+             btn.style.opacity = '0.5';
+             btn.style.cursor = 'not-allowed';
+             setTimeout(() => {
+                 btn.disabled = false;
+                 btn.style.opacity = '1';
+                 btn.style.cursor = 'pointer';
+                 btn.innerHTML = '<span>🏃‍♂️ Start Break (Requires 3 mins idle)</span>';
+             }, 10000);
+          }
+        } else {
+          // Default fallback just in case
+          document.getElementById('breakElapsedText').textContent = 'a continuous session';
+          document.getElementById('breakMessageText').textContent = 'Take a moment to stretch and rest your eyes.';
+        }
+      } catch (err) {
+        console.error("Failed to load status:", err);
+        document.getElementById('breakElapsedText').textContent = 'your continuous session';
+        document.getElementById('breakMessageText').textContent = 'Take a moment to stretch and rest your eyes.';
+      }
+    }
+
+    function escapeHtml(text) {
+      if (!text) return '';
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    async function logBreak(reason) {
+      try {
+        await fetch('/start-break', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ reason: reason })
+        });
+      } catch (err) {
+        console.error("Error logging break:", err);
+      } finally {
+        closeWindow();
+      }
+    }
+
+    function renderDynamicOptions() {
+      const grid = document.getElementById('dynamicBreakGrid');
+      if (!grid) return;
+
+      const selectedIds = JSON.parse(localStorage.getItem('wbSelected') || '["lunch","water","stretch_walk","breathe"]');
+
+      if (!window.wellbeingActivities || !Array.isArray(window.wellbeingActivities)) {
+        grid.innerHTML = '<p style="color: #ef4444; text-align: center; padding: 20px;">⚠️ Error loading activities. Please refresh.</p>';
+        return;
+      }
+
+      let html = '';
+      let renderedCount = 0;
+
+      selectedIds.forEach(id => {
+        const act = window.wellbeingActivities?.find(a => a.id === id);
+        if (act && act.emoji && act.title && act.color) {
+          renderedCount++;
+          const emoji = String(act.emoji).trim() || '❓';
+          const title = escapeHtml(String(act.title).trim() || 'Activity');
+          const color = String(act.color).trim() || '#10b981';
+          html += `
+            <button class="break-action-card dynamic-card" data-activity-id="${act.id}" style="--hover-color: ${color}">
+              <div class="action-emoji">${emoji}</div>
+              <div class="action-content">
+                <span class="action-title">${title}</span>
+              </div>
+            </button>
+          `;
+        }
+      });
+
+      if (renderedCount === 0) {
+        html = `
+          <button class="break-action-card dynamic-card" data-activity-id="break" style="--hover-color: #10b981">
+            <div class="action-emoji">☕</div>
+            <div class="action-content">
+              <span class="action-title">Take a Break</span>
+            </div>
+          </button>
+        `;
+      }
+
+      html += `
+        <div class="break-action-card snooze-card" id="snoozeBtn" role="button" tabindex="0" style="cursor: pointer;">
+          <div class="action-emoji">⏰</div>
+          <div class="action-content">
+            <span class="action-title">Snooze</span>
+            <select id="snoozeTimeSelect" class="snooze-select">
+              <option value="5">5m</option>
+              <option value="10" selected>10m</option>
+              <option value="15">15m</option>
+              <option value="30">30m</option>
+              <option value="60">1h</option>
+            </select>
+          </div>
+        </div>
+      `;
+
+      grid.innerHTML = html;
+
+      const allButtons = grid.querySelectorAll('.break-action-card');
+
+      allButtons.forEach((btn) => {
+        const isSnooze = btn.id === 'snoozeBtn';
+        const activityId = btn.dataset.activityId;
+
+        if (isSnooze) {
+          const sel = btn.querySelector('#snoozeTimeSelect');
+          if (sel) sel.addEventListener('click', (e) => e.stopPropagation());
+          btn.addEventListener('click', (e) => {
+            if (e.target.tagName !== 'SELECT' && e.target.tagName !== 'OPTION') handleSnoozeClick();
+          });
+        } else if (activityId) {
+          btn.addEventListener('click', () => handleActivityClick(activityId));
+        }
+      });
+
+      // Keyboard shortcuts: Space = snooze, Enter = first activity
+      document.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'SELECT') return;
+        if (e.code === 'Space') { e.preventDefault(); handleSnoozeClick(); }
+        if (e.code === 'Enter') {
+          const firstActivity = grid.querySelector('[data-activity-id]:not(#snoozeBtn)');
+          if (firstActivity) firstActivity.click();
+        }
+      }, { once: false });
+
+      sendHeightToNative();
+    }
+
+    async function handleActivityClick(activityId) {
+      await logBreak(activityId);
+    }
+
+    async function handleSnoozeClick() {
+      const select = document.getElementById('snoozeTimeSelect');
+      const mins = parseInt(select?.value || '10');
+      try {
+        await fetch('/snooze-break-reminder', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ minutes: mins })
+        });
+      } catch (err) {
+        console.error('Error snoozing:', err);
+      } finally {
+        closeWindow();
+      }
+    }
+
+    document.getElementById('btnDismiss').addEventListener('click', async () => {
+      try {
+        await fetch('/start-break', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' }
+        });
+      } catch (err) {
+        console.error("Error starting break:", err);
+      } finally {
+        closeWindow();
+      }
+    });
+
+    // Wait for shared-activities to load, then render
+    function initializeBreakPopup() {
+      if (typeof window.wellbeingActivities === 'undefined' || !Array.isArray(window.wellbeingActivities)) {
+        setTimeout(initializeBreakPopup, 100);
+        return;
+      }
+      loadStatus();
+      renderDynamicOptions();
+    }
+
+    // Start on document ready
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initializeBreakPopup);
+    } else {
+      initializeBreakPopup();
+    }
+  </script>
+</body>
+</html>
