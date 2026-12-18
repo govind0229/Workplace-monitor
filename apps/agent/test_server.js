@@ -18,7 +18,7 @@ const fs = require('fs');
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'workmonitor-'));
 
   // Launch the server as a child process with the chosen PORT and temp data dir
-  const env = { ...process.env, PORT: String(port), WORKMONITOR_APP_DATA_DIR: tmpDir };
+  const env = { ...process.env, PORT: String(port), WORKMONITOR_APP_DATA_DIR: tmpDir, WORKMONITOR_DISABLE_KEYCHAIN: '1' };
   const child = spawn('node', [path.join(__dirname, 'server.js')], { env, stdio: ['inherit', 'pipe', 'pipe'] });
   let childExited = null;
   let childLog = '';

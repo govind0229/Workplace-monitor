@@ -47,12 +47,15 @@ const KEYCHAIN_DB_ACCOUNT = 'dbEncryptionKey';
 
 // macOS Keychain helpers (synchronous — this module loads before async init is possible).
 // Returns null when not on darwin or the keychain op fails; callers fall back to the key file.
+const KEYCHAIN_ENABLED = process.platform === 'darwin' && process.env.WORKMONITOR_DISABLE_KEYCHAIN !== '1';
+const KEYCHAIN_TIMEOUT_MS = 5000;
+
 function keychainGet(account) {
-  if (process.platform !== 'darwin') return null;
+  if (!KEYCHAIN_ENABLED) return null;
   try {
     const out = execFileSync('/usr/bin/security', [
       'find-generic-password', '-s', KEYCHAIN_SERVICE, '-a', account, '-w'
-    ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: KEYCHAIN_TIMEOUT_MS });
     return out.trim() || null;
   } catch {
     return null;
@@ -60,12 +63,12 @@ function keychainGet(account) {
 }
 
 function keychainSet(account, secret) {
-  if (process.platform !== 'darwin') return false;
+  if (!KEYCHAIN_ENABLED) return false;
   try {
     // Bare -w makes `security` read the secret from stdin — keeps it out of ps args
     const r = spawnSync('/usr/bin/security', [
       'add-generic-password', '-s', KEYCHAIN_SERVICE, '-a', account, '-w', '-U'
-    ], { input: secret, encoding: 'utf8', stdio: ['pipe', 'ignore', 'ignore'] });
+    ], { input: secret, encoding: 'utf8', stdio: ['pipe', 'ignore', 'ignore'], timeout: KEYCHAIN_TIMEOUT_MS });
     return r.status === 0;
   } catch {
     return false;
@@ -73,11 +76,11 @@ function keychainSet(account, secret) {
 }
 
 function keychainDelete(account) {
-  if (process.platform !== 'darwin') return;
+  if (!KEYCHAIN_ENABLED) return;
   try {
     execFileSync('/usr/bin/security', [
       'delete-generic-password', '-s', KEYCHAIN_SERVICE, '-a', account
-    ], { stdio: ['ignore', 'ignore', 'ignore'] });
+    ], { stdio: ['ignore', 'ignore', 'ignore'], timeout: KEYCHAIN_TIMEOUT_MS });
   } catch { }
 }
 

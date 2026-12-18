@@ -280,6 +280,7 @@ async function runE2ETests() {
     prisma.syncedAppUsage.groupBy = async () => [
       { appName: 'Visual Studio Code', _sum: { totalSeconds: 5400 } }
     ];
+    prisma.syncedLockEvent.findMany = async () => [];
 
     const res = await request(app)
       .get('/api/admin/metrics')
