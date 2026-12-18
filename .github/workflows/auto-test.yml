@@ -28,12 +28,17 @@ jobs:
       - name: 📦 Install Monorepo Dependencies
         run: npm install
 
-      - name: 🗄️ Validate Prisma Schema
+      - name: 🗄️ Validate Prisma Schema & Generate Client
         run: |
-          cd apps/api
-          npx prisma validate
-          npx prisma generate
-          cd ../..
+          npx prisma validate --schema=apps/api/prisma/schema.prisma
+          npx prisma generate --schema=apps/api/prisma/schema.prisma
+          # Generated client must land next to the hoisted @prisma/client (root node_modules).
+          # If it landed under apps/api/node_modules instead, regenerate there explicitly.
+          if [ ! -f node_modules/.prisma/client/default.js ]; then
+            echo "Client missing at root — regenerating from apps/api"
+            (cd apps/api && npx prisma generate)
+          fi
+          test -f node_modules/.prisma/client/default.js && echo "✔ Prisma client generated"
 
       - name: 🧪 Execute Monorepo Auto-Tests
         run: npm test

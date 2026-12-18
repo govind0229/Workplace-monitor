@@ -20,10 +20,15 @@ const fs = require('fs');
   // Launch the server as a child process with the chosen PORT and temp data dir
   const env = { ...process.env, PORT: String(port), WORKMONITOR_APP_DATA_DIR: tmpDir };
   const child = spawn('node', [path.join(__dirname, 'server.js')], { env, stdio: 'inherit' });
+  let childExited = null;
+  child.on('exit', (code) => { childExited = code; });
 
   // Helper to wait for the server to respond
-  const waitForServer = async (maxAttempts = 10, intervalMs = 500) => {
+  const waitForServer = async (maxAttempts = 40, intervalMs = 500) => {
     for (let attempt = 0; attempt < maxAttempts; ++attempt) {
+      if (childExited !== null) {
+        throw new Error(`Server process exited early with code ${childExited}`);
+      }
       try {
         const data = await new Promise((resolve, reject) => {
           const req = http.get(`http://127.0.0.1:${port}/api/local/status`, res => {
