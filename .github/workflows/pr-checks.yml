@@ -78,6 +78,15 @@ jobs:
           
           echo "Success: Version v$VERSION is a valid increment over $LATEST_VERSION."
 
+      - name: Generate Prisma Client
+        run: |
+          npx prisma validate --schema=apps/api/prisma/schema.prisma
+          npx prisma generate --schema=apps/api/prisma/schema.prisma
+          if [ ! -f node_modules/.prisma/client/default.js ]; then
+            (cd apps/api && npx prisma generate)
+          fi
+          test -f node_modules/.prisma/client/default.js
+
       - name: Run Automated Tests
         run: npm test
 
@@ -94,7 +103,7 @@ jobs:
       - name: Check Bash Scripts Syntax
         run: |
           # Validates bash files for syntax errors
-          for script in pkg_installer/*.sh scripts/*.sh; do
+          for script in scripts/*.sh apps/agent/*.sh apps/agent/scripts/*.sh apps/agent/pkg_installer/*.sh; do
             if [ -f "$script" ]; then
               bash -n "$script"
               echo "Syntax OK: $script"

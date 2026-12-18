@@ -33,21 +33,25 @@ jobs:
         run: npm install
 
       - name: Download Bundled Node.js
+        working-directory: apps/agent
         run: bash download_node.sh ./bundled_node ${{ matrix.arch }}
 
       - name: Build PKG Installer
+        working-directory: apps/agent
         env:
           VERSION: ${{ env.VERSION }}
           ARCH: ${{ matrix.arch }}
         run: |
           bash pkg_installer/build_pkg.sh
           bash pkg_installer/build_distribution_pkg.sh
+          # Release assets are named WorkplaceMonitor-*; app bundle stays branded Oozee
+          mv "Oozee-${{ matrix.arch }}.pkg" "WorkplaceMonitor-${{ matrix.arch }}.pkg"
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
           name: WorkplaceMonitor-${{ matrix.arch }}
-          path: WorkplaceMonitor-${{ matrix.arch }}.pkg
+          path: apps/agent/WorkplaceMonitor-${{ matrix.arch }}.pkg
 
   build-windows:
     runs-on: windows-latest

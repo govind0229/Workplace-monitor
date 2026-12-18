@@ -56,5 +56,5 @@ echo "✅  Distribution package: $DIST_PKG"
 echo "📏  Size: $(du -h "$DIST_PKG" | cut -f1)"
 
 if [ -f "$DIST_PKG" ]; then 
-    mv "$DIST_PKG" "$REPO_ROOT/Oozee-${ARCH}.pkg"
+    mv "$DIST_PKG" "$REPO_ROOT/${APP_NAME}-${ARCH}.pkg"
 fi
