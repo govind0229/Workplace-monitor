@@ -19,14 +19,22 @@ const fs = require('fs');
 
   // Launch the server as a child process with the chosen PORT and temp data dir
   const env = { ...process.env, PORT: String(port), WORKMONITOR_APP_DATA_DIR: tmpDir };
-  const child = spawn('node', [path.join(__dirname, 'server.js')], { env, stdio: 'inherit' });
+  const child = spawn('node', [path.join(__dirname, 'server.js')], { env, stdio: ['inherit', 'pipe', 'pipe'] });
   let childExited = null;
+  let childLog = '';
+  child.stdout.on('data', (d) => { childLog += d; });
+  child.stderr.on('data', (d) => { childLog += d; });
   child.on('exit', (code) => { childExited = code; });
+  const dumpChildLog = () => {
+    const tail = childLog.trim().split('\n').slice(-40).join('\n');
+    if (tail) console.error(`--- server child output ---\n${tail}`);
+  };
 
   // Helper to wait for the server to respond
   const waitForServer = async (maxAttempts = 40, intervalMs = 500) => {
     for (let attempt = 0; attempt < maxAttempts; ++attempt) {
       if (childExited !== null) {
+        dumpChildLog();
         throw new Error(`Server process exited early with code ${childExited}`);
       }
       try {
@@ -43,6 +51,7 @@ const fs = require('fs');
         await new Promise(r => setTimeout(r, intervalMs));
       }
     }
+    dumpChildLog();
     throw new Error('Server did not respond in time');
   };
 
@@ -50,6 +59,7 @@ const fs = require('fs');
     const raw = await waitForServer();
     const json = JSON.parse(raw);
     assert.strictEqual(json.loggedIn, false, 'Expected loggedIn to be false');
+    dumpChildLog();
     console.log('✅ Server startup test passed');
   } finally {
     // Ensure the child process is terminated and temporary directory cleaned up

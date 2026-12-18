@@ -1,4 +1,9 @@
-const Database = require('better-sqlite3-multiple-ciphers');
+// better-sqlite3-multiple-ciphers (SQLCipher) prebuilds segfault on Linux
+// glibc during open. Production target is macOS only — elsewhere fall back
+// to plain better-sqlite3 (plaintext dev/CI DB).
+const Database = process.platform === 'darwin'
+    ? require('better-sqlite3-multiple-ciphers')
+    : require('better-sqlite3');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -128,25 +133,32 @@ try {
   db = new Database(fallbackPath);
 }
 
-db.pragma(`cipher = 'sqlcipher'`);
+// SQLCipher is only enabled on macOS (production target). The
+// better-sqlite3-multiple-ciphers prebuild segfaults on Linux glibc during
+// cipher pragma execution, so dev/CI runs elsewhere open a plaintext DB.
+const ENCRYPT_DB = process.platform === 'darwin';
 
-let isEncrypted = false;
-try {
-    db.prepare('SELECT 1 FROM sqlite_master').get();
-} catch (err) {
-    if (err.code === 'SQLITE_NOTADB') {
-        isEncrypted = true;
-    } else {
-        throw err;
+if (ENCRYPT_DB) {
+    db.pragma(`cipher = 'sqlcipher'`);
+
+    let isEncrypted = false;
+    try {
+        db.prepare('SELECT 1 FROM sqlite_master').get();
+    } catch (err) {
+        if (err.code === 'SQLITE_NOTADB') {
+            isEncrypted = true;
+        } else {
+            throw err;
+        }
     }
-}
 
-if (isEncrypted) {
-    db.pragma(`key = '${dbKey}'`);
-    db.prepare('SELECT 1 FROM sqlite_master').get(); // Verify key
-} else {
-    db.pragma('journal_mode = DELETE');
-    db.pragma(`rekey = '${dbKey}'`);
+    if (isEncrypted) {
+        db.pragma(`key = '${dbKey}'`);
+        db.prepare('SELECT 1 FROM sqlite_master').get(); // Verify key
+    } else {
+        db.pragma('journal_mode = DELETE');
+        db.pragma(`rekey = '${dbKey}'`);
+    }
 }
 
 db.pragma('journal_mode = WAL');

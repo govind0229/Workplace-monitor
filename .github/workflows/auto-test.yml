@@ -23,7 +23,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
-          cache: 'npm'
 
       - name: 📦 Install Monorepo Dependencies
         run: npm install
@@ -41,6 +40,9 @@ jobs:
           test -f node_modules/.prisma/client/default.js && echo "✔ Prisma client generated"
 
       - name: 🧪 Execute Monorepo Auto-Tests
+        env:
+          JWT_SECRET: ci-test-secret-not-for-production
+          WORKMONITOR_APP_DATA_DIR: /tmp/workplace-monitor-test
         run: npm test
 
       - name: 🏗️ Verify Web Production Build

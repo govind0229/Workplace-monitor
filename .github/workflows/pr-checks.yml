@@ -88,6 +88,9 @@ jobs:
           test -f node_modules/.prisma/client/default.js
 
       - name: Run Automated Tests
+        env:
+          JWT_SECRET: ci-test-secret-not-for-production
+          WORKMONITOR_APP_DATA_DIR: /tmp/workplace-monitor-test
         run: npm test
 
       - name: Compile Swift Native App
