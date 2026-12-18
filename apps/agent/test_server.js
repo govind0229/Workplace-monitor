@@ -52,6 +52,12 @@ const fs = require('fs');
       }
     }
     dumpChildLog();
+    if (process.platform === 'darwin') {
+      try {
+        const out = require('child_process').execSync(`sample ${child.pid} 2 2>&1 | head -150`, { encoding: 'utf8' });
+        console.error(`--- DIAG sample ---\n${out}`);
+      } catch (e) { console.error('DIAG sample failed', e.message); }
+    }
     throw new Error('Server did not respond in time');
   };
 
